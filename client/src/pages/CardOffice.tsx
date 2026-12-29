@@ -3,10 +3,11 @@ import { useState } from 'react';
 import { useMe } from '../App';
 import { api, useLoad } from '../api';
 import { useText } from '../text';
+import { CreditButton } from './CreditHistory';
 import { Badge, Button, Card, Dialog, Form, Input, Loaded, Page, ReasonDialog, Status, Table, TextArea, useAction } from '../ui';
 
 const names: Record<string, string> = { teesta: 'Teesta Classic', barendra: 'Barendra Gold', kanchan: 'Kanchan Platinum' };
-export type CardApplication = { id: number; product: string; work: string; monthly_income: number; monthly_debt: number; requested_limit: number; approved_limit: number | null; status: string; officer_note: string | null; created_at: string; customer: string; age: number; average_monthly_income: number; clean_history: boolean };
+export type CardApplication = { id: number; user_id: number; product: string; work: string; monthly_income: number; monthly_debt: number; requested_limit: number; approved_limit: number | null; status: string; officer_note: string | null; created_at: string; customer: string; age: number; average_monthly_income: number; clean_history: boolean };
 export const productName = (id: string) => names[id] ?? id;
 
 export function CardApplications() {
@@ -24,10 +25,10 @@ export function CardApplications() {
           <div className="flex items-start justify-between gap-4"><div><h2 className="text-lg">{a.customer}</h2><p className="text-muted">{productName(a.product)} · {date(a.created_at)}</p></div><Status value={a.status} /></div>
           <dl className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">{[
             [t('Limit asked for'), money(a.requested_limit)], [t('Income they told us'), money(a.monthly_income)], [t('Average money in, each month'), money(a.average_monthly_income)], [t('Debt each month'), money(a.monthly_debt)], [t('Age'), digits(a.age)],
-          ].map(([k, v]) => <div key={k}><dt className="text-sm text-muted">{k}</dt><dd className="font-semibold tabular-nums">{v}</dd></div>)}<div><dt className="text-sm text-muted">{t('Credit history')}</dt><dd><Badge tone={a.clean_history ? 'good' : 'bad'}>{a.clean_history ? t('Clean') : t('Overdue bills')}</Badge></dd></div></dl>
+          ].map(([k, v]) => <div key={k}><dt className="text-sm text-muted">{k}</dt><dd className="font-semibold tabular-nums">{v}</dd></div>)}<div><dt className="text-sm text-muted">{t('Credit history')}</dt><dd><Badge tone={a.clean_history ? 'good' : 'bad'}>{a.clean_history ? t('Clean') : t('Late payments')}</Badge></dd></div></dl>
           {a.average_monthly_income < a.monthly_income / 2 && <p className="mt-3 rounded-xl bg-warn-tint px-4 py-3 text-sm text-warn">{t('Much less money comes in than the income they told us. Ask for proof.')}</p>}
           {a.officer_note && <p className="mt-3 rounded-xl bg-tint px-4 py-3 text-sm">{t('Officer’s note')}: {a.officer_note}</p>}
-          {user.role === 'card_officer' && a.status === 'submitted' && <div className="mt-4 flex gap-2"><Button onClick={() => open(a, true)}>{t('Approve')}</Button><Button kind="danger" onClick={() => open(a, false)}>{t('Decline')}</Button></div>}
+          <div className="mt-4 flex flex-wrap gap-2">{user.role === 'card_officer' && a.status === 'submitted' && <><Button onClick={() => open(a, true)}>{t('Approve')}</Button><Button kind="danger" onClick={() => open(a, false)}>{t('Decline')}</Button></>}<CreditButton userId={a.user_id} name={a.customer} /></div>
         </Card>
       ))}</div>}</Loaded>
       {asking && (

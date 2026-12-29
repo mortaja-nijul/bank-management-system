@@ -5,16 +5,16 @@ import { AppError, badRequest, forbidden } from './errors';
 import { can, type Permission, type Role } from './permissions';
 import { audit } from './services/records';
 
-export type User = { id: number; full_name: string; email: string; role: Role; is_demo: boolean; digital_locked: boolean; has_pin: boolean };
+export type User = { id: number; full_name: string; email: string; role: Role; is_demo: boolean; digital_locked: boolean; has_pin: boolean; branch_id: number | null };
 
-declare module 'express-session' { interface SessionData { userId: number } }
+declare module 'express-session' { interface SessionData { userId: number; waitingUserId: number; waitingUntil: number } }
 declare global { namespace Express { interface Request { user?: User } } }
 
 /** Reads the user on every request, so a disabled login or a changed role counts at once. */
 export async function loadUser(req: Request, _res: Response, next: NextFunction) {
   if (req.session.userId) {
     const found = await pool.query<User>(
-      `SELECT id, full_name, email, role, is_demo, digital_locked, pin_hash IS NOT NULL AS has_pin
+      `SELECT id, full_name, email, role, is_demo, digital_locked, branch_id, pin_hash IS NOT NULL AS has_pin
        FROM users WHERE id = $1 AND is_active`, [req.session.userId]);
     req.user = found.rows[0];
   }

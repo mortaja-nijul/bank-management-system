@@ -10,6 +10,7 @@ import { auth } from './routes/auth';
 import { cards, staffCards } from './routes/cards';
 import { complaints } from './routes/complaints';
 import { customer } from './routes/customer';
+import { profile, staffProfile } from './routes/profile';
 import { payments, staffPayments } from './routes/payments';
 import { staff } from './routes/staff';
 
@@ -29,6 +30,7 @@ export function createApp() {
   if (!config.isTest) {
     app.use('/api', rateLimit({ windowMs: 60_000, limit: 300 }));
     app.use('/api/auth/login', rateLimit({ windowMs: 60_000, limit: 20 }));
+    app.use('/api/auth/code', rateLimit({ windowMs: 60_000, limit: 20 }));
     app.use('/api/auth/register', rateLimit({ windowMs: 3_600_000, limit: 20 }));
     app.use('/api/my/recipient', rateLimit({ windowMs: 60_000, limit: 20 }));
   }
@@ -52,10 +54,13 @@ export function createApp() {
 
   app.use('/api/auth', auth);
   app.use('/api/my/cards', cards);
+  app.get('/api/branches', async (_req, res) => { res.json((await pool.query('SELECT id, name, district FROM branches ORDER BY id')).rows); });
+  app.use('/api/my', profile);
   app.use('/api/my', payments);
   app.use('/api/my', customer);
   app.use('/api/complaints', complaints);
   app.use('/api/staff/cards', staffCards);
+  app.use('/api/staff', staffProfile);
   app.use('/api/staff', staffPayments);
   app.use('/api/staff', staff);
   app.use('/api', (_req, res) => { res.status(404).json({ error: 'Not found.' }); });

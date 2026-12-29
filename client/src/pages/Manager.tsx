@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { api, useLoad } from '../api';
 import { useText } from '../text';
-import { Badge, Button, Card, Loaded, Page, ReasonDialog, Table, useAction } from '../ui';
+import { Badge, Button, Card, Loaded, Page, ReasonDialog, Status, Table, useAction } from '../ui';
+import { CreditButton, type Papers } from './CreditHistory';
 import { productName, type CardApplication } from './CardOffice';
 import type { StaffAccount, StaffLoan } from './StaffShared';
 
@@ -13,6 +14,8 @@ export function Approvals() {
   const cash = useLoad<Cash[]>('/staff/cash/pending');
   const loans = useLoad<StaffLoan[]>('/staff/loans');
   const cards = useLoad<CardApplication[]>('/staff/cards/applications');
+  const papers = useLoad<(Papers & { id: number; customer: string })[]>('/staff/kyc');
+  const [checking, setChecking] = useState<{ id: number; customer: string; approve: boolean } | null>(null);
   const action = useAction();
   const [asking, setAsking] = useState<{ account: StaffAccount; status: 'active' | 'closed' } | null>(null);
   const decide = (path: string, approve: boolean, reload: () => void) => action.run(async () => { await api.post(path, { approve }); reload(); }, approve ? t('Approved.') : t('Rejected.'));
@@ -32,7 +35,7 @@ export function Approvals() {
       <Card>
         <h2 className="mb-3">{t('Loans checked by the loan officer')}</h2>
         <Loaded from={{ ...loans, data: loans.data?.filter((l) => l.status === 'recommended') }} empty={t('Nothing is waiting.')}>{(rows) => <Table rows={rows} columns={[
-          { head: t('Customer'), cell: (r) => <><span className="font-semibold">{r.customer}</span><span className="block text-muted">{r.purpose}</span></> },
+          { head: t('Customer'), cell: (r) => <><span className="font-semibold">{r.customer}</span><span className="block text-muted">{r.purpose}</span><span className="mt-2 block"><CreditButton userId={r.user_id} name={r.customer} /></span></> },
           { head: t('Officer’s note'), cell: (r) => r.officer_note },
           { head: t('Amount'), right: true, cell: (r) => <><span className="font-semibold">{money(r.principal)}</span><span className="block text-muted">{t('{n} months', { n: digits(r.months) })}</span></> },
           { head: '', right: true, cell: (r) => buttons(() => decide(`/staff/loans/${r.id}/decision`, true, loans.reload), () => decide(`/staff/loans/${r.id}/decision`, false, loans.reload)) },
@@ -41,20 +44,31 @@ export function Approvals() {
       <Card>
         <h2 className="mb-3">{t('Large card limits')}</h2>
         <Loaded from={{ ...cards, data: cards.data?.filter((c) => c.status === 'recommended') }} empty={t('Nothing is waiting.')}>{(rows) => <Table rows={rows} columns={[
-          { head: t('Customer'), cell: (r) => <><span className="font-semibold">{r.customer}</span><span className="block text-muted">{productName(r.product)}</span></> },
+          { head: t('Customer'), cell: (r) => <><span className="font-semibold">{r.customer}</span><span className="block text-muted">{productName(r.product)}</span><span className="mt-2 block"><CreditButton userId={r.user_id} name={r.customer} /></span></> },
           { head: t('Officer’s note'), cell: (r) => r.officer_note },
           { head: t('Limit'), right: true, cell: (r) => <><span className="font-semibold">{money(r.approved_limit ?? 0)}</span><span className="block text-muted">{t('Income they told us')}: {money(r.monthly_income)}</span><span className="block text-muted">{t('Average money in, each month')}: {money(r.average_monthly_income)}</span></> },
           { head: '', right: true, cell: (r) => buttons(() => decide(`/staff/cards/applications/${r.id}/decision`, true, cards.reload), () => decide(`/staff/cards/applications/${r.id}/decision`, false, cards.reload)) },
         ]} />}</Loaded>
       </Card>
       <Card>
+        <h2 className="mb-3">{t('Customer papers')}</h2>
+        <Loaded from={papers} empty={t('Nothing is waiting.')}>{(rows) => <Table rows={rows} columns={[
+          { head: t('Customer'), cell: (r) => <><span className="font-semibold">{r.customer}</span><span className="block text-muted">{date(r.birth_date)} · {digits(r.phone)}</span></> },
+          { head: t('Address'), cell: (r) => <>{r.address}<span className="block text-muted">{r.occupation} · {t('National ID')} •••• {digits(r.nid_last4)}</span></> },
+          { head: t('Nominee'), cell: (r) => <>{r.nominee_name}<span className="block text-muted">{t(r.nominee_relation)}</span></> },
+          { head: '', right: true, cell: (r) => buttons(() => setChecking({ ...r, approve: true }), () => setChecking({ ...r, approve: false })) },
+        ]} />}</Loaded>
+      </Card>
+      <Card>
         <h2 className="mb-3">{t('New accounts')}</h2>
         <Loaded from={accounts} empty={t('Nothing is waiting.')}>{(rows) => <Table rows={rows} columns={[
           { head: t('Customer'), cell: (r) => <><span className="font-semibold">{r.full_name}</span><span className="block text-muted">{r.email}</span></> },
-          { head: t('Type'), cell: (r) => status(r.type) }, { head: t('Date'), cell: (r) => date(r.created_at) },
+          { head: t('Type'), cell: (r) => <>{status(r.type)}<span className="block text-muted">{t(r.branch)} · {date(r.created_at)}</span></> }, { head: t('Papers'), cell: (r) => (r.papers === 'missing' ? <Badge tone="bad">{t('Not sent yet')}</Badge> : <Status value={r.papers} />) },
           { head: '', right: true, cell: (r) => buttons(() => setAsking({ account: r, status: 'active' }), () => setAsking({ account: r, status: 'closed' })) },
         ]} />}</Loaded>
       </Card>
+      {checking && <ReasonDialog title={checking.approve ? t('Approve these papers') : t('Send these papers back')} detail={checking.customer} confirm={checking.approve ? t('Approve') : t('Send back')} danger={!checking.approve}
+        onClose={() => setChecking(null)} onConfirm={async (note) => { await api.post(`/staff/kyc/${checking.id}/decision`, { approve: checking.approve, note }); papers.reload(); accounts.reload(); }} />}
       {asking && <ReasonDialog title={asking.status === 'active' ? t('Approve this account') : t('Reject this account')} detail={asking.account.full_name} confirm={asking.status === 'active' ? t('Approve') : t('Reject')} danger={asking.status === 'closed'}
         onClose={() => setAsking(null)} onConfirm={async (reason) => { await api.post(`/staff/accounts/${asking.account.id}/status`, { status: asking.status, reason }); accounts.reload(); }} />}
     </Page>

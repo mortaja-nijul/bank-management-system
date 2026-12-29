@@ -5,9 +5,10 @@ import { useMe } from '../App';
 import { api, useLoad } from '../api';
 import { useText } from '../text';
 import { openStatement } from '../transport';
+import { useBranches } from './CreditHistory';
 import { Button, Card, Dialog, Form, Loaded, Notice, Page, Select, Status, Table, useAction } from '../ui';
 
-export type Account = { id: number; account_number: string; type: string; status: string; balance: number };
+export type Account = { id: number; account_number: string; type: string; status: string; balance: number; branch: string };
 type Entry = { id: number; amount: number; balance_after: number; created_at: string; transaction_id: number; kind: string; note: string; other_account: string };
 
 function Spending({ accountId }: { accountId: number }) {
@@ -47,12 +48,17 @@ const useEntryColumns = () => {
 
 function OpenAccount({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const { t } = useText();
+  const branches = useBranches();
+  const papers = useLoad<{ papers: object | null }>('/my/kyc').data;
   const [type, setType] = useState('savings');
+  const [branchId, setBranchId] = useState('1');
   const action = useAction();
   return (
     <Dialog title={t('Open a new account')} onClose={onClose}>
-      <Form onSubmit={() => action.run(async () => { await api.post('/my/accounts', { type }); onDone(); onClose(); }, t('Request sent. The manager will check it.'))}>
+      <Form onSubmit={() => action.run(async () => { await api.post('/my/accounts', { type, branchId: Number(branchId) }); onDone(); onClose(); }, t('Request sent. The manager will check it.'))}>
         <Select label={t('Account type')} value={type} onChange={(e) => setType(e.target.value)}><option value="savings">{t('Savings')}</option><option value="current">{t('Current')}</option></Select>
+        <Select label={t('Branch')} value={branchId} onChange={(e) => setBranchId(e.target.value)}>{branches.map((b) => <option key={b.id} value={b.id}>{t(b.name)}</option>)}</Select>
+        {papers && !papers.papers && <Notice tone="warn">{t('The manager also needs your papers.')} <Link className="font-semibold underline" to="/profile">{t('Send my papers')}</Link></Notice>}
         {action.notice}
         <Button type="submit" busy={action.busy}>{t('Send request')}</Button>
       </Form>
@@ -78,7 +84,7 @@ export function Home() {
           <div className="space-y-4">
             {rows.map((a) => (
               <Link key={a.id} to={`/accounts/${a.id}`} className="pop block rounded-2xl bg-main p-6 text-on-main transition hover:-translate-y-0.5">
-                <div className="flex items-center justify-between"><span>{status(a.type)}</span>{a.status !== 'active' && <Status value={a.status} />}</div>
+                <div className="flex items-center justify-between"><span>{status(a.type)} · {t(a.branch)}</span>{a.status !== 'active' && <Status value={a.status} />}</div>
                 <div className="mt-2 text-4xl font-semibold tabular-nums">{money(a.balance)}</div>
                 <div className="mt-8 tabular-nums tracking-wide">{digits(a.account_number.replace(/(\d{4})(\d{3})(\d{3})/, '$1 $2 $3'))}</div>
               </Link>

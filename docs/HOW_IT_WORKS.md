@@ -26,6 +26,15 @@ Money you pay goes to fees first, then the old part that costs interest, then th
 
 **A bug worth telling in an interview.** A refund for a wrong charge first counted as paying the open bill, and it also stopped the interest on a cash advance. All tests passed, but the numbers on the screen looked wrong when checked by hand. The fix is in `decideDispute()`, and a new test now covers it.
 
+## How the newer parts work
+
+- **Bank day.** `catchUp()` in `calendar.ts` runs each missed day in order: savings, payments, loans, cards. Each step is saved with the day, so nothing runs twice.
+- **DPS.** Each month's money earns interest for the months it stays: 36 months for the first, 1 for the last. That adds up to n × (n + 1) / 2 months.
+- **Loan schedule.** `instalments()` divides the total into months, and the last month takes the small rest. A payment fills the oldest open month first. If the balance is too small, the month is marked late, and the bank tries again each day.
+- **Cheques.** The cheque row is locked while it is paid, so two counters cannot pay it twice. If the bank refuses it, the alert to the customer is saved first, and only then does the teller see the error.
+- **Two-step login.** The phone and the bank share a secret key. Both mix it with the current half minute and get the same 6 digits. The bank remembers the last half minute used, so a seen code is useless. After the password alone, the session can do nothing.
+- **Bangla QR.** The code is a line of small fields: number, length, value. The last field is a checksum, so one changed letter is noticed.
+
 ## Interview questions
 
 **How do you stop a bill from being made twice?** The bank's calendar row is locked, and it remembers the last finished day. A second server waits, then sees there is nothing left to do.
@@ -40,9 +49,15 @@ Money you pay goes to fees first, then the old part that costs interest, then th
 
 **Why sessions and not JWT?** A session can be stopped at once. When an admin disables a staff member, the next request already fails.
 
-**How do you know the tests are useful?** We broke the code on purpose: removed the lock, and gave a teller the wrong permission. The tests failed both times.
+**How do you know the tests are useful?** We broke the code on purpose: removed the lock, and gave a teller the wrong permission. The tests failed both times. We did the same with cheques, two-step login, branches and loans.
 
-**What would you improve?** SMS or app codes, several branches, and transfers to other banks.
+**The password is right. Why not log in and hide the pages?** Hiding is not security. Until the code is right, the session holds only `waitingUserId`, and every address answers 401.
+
+**Why is the two-step secret encrypted and not hashed, like a password?** The bank must read it again to work out the code. A hash cannot be read back. The key for the encryption is not in the database.
+
+**How does a branch manager stay in one branch?** The branch is part of the SQL query. Another branch's account returns 404, even if someone types its number in the address.
+
+**What would you improve?** Real SMS and email, a passkey login, a check of national IDs, and a load test.
 
 ## Try it yourself
 

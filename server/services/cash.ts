@@ -59,7 +59,9 @@ export async function handleCash(teller: User, input: { kind: Kind; accountNumbe
 export async function decideCash(manager: User, requestId: number, approve: boolean) {
   return inTransaction(async (db) => {
     const request = (await db.query('SELECT * FROM cash_requests WHERE id = $1 FOR UPDATE', [requestId])).rows[0];
-    if (!request) throw notFound('Request');
+    // A branch manager decides only for the tellers of the same branch.
+    const teller = request && (await db.query('SELECT branch_id FROM users WHERE id = $1', [request.requested_by])).rows[0];
+    if (!request || (manager.branch_id && teller.branch_id && teller.branch_id !== manager.branch_id)) throw notFound('Request');
     if (request.status !== 'pending') throw conflict('This request was already decided.');
     if (request.requested_by === manager.id) throw new AppError(403, 'You cannot approve your own request.');
     let transactionId: number | null = null;

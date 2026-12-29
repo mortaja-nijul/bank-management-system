@@ -23,17 +23,17 @@ async function ownAccount(req: Request): Promise<number> {
 
 // ---- Accounts ----
 customer.get('/accounts', async (req, res) => {
-  res.json((await pool.query('SELECT id, account_number, type, status, balance, created_at FROM accounts WHERE user_id = $1 ORDER BY id', [currentUser(req).id])).rows);
+  res.json((await pool.query('SELECT a.id, a.account_number, a.type, a.status, a.balance, a.created_at, b.name AS branch FROM accounts a JOIN branches b ON b.id = a.branch_id WHERE a.user_id = $1 ORDER BY a.id', [currentUser(req).id])).rows);
 });
 customer.post('/accounts', async (req, res) => {
   const user = currentUser(req);
-  const { type } = z.object({ type: z.enum(['savings', 'current']) }).parse(req.body);
+  const { type, branchId } = z.object({ type: z.enum(['savings', 'current']), branchId: z.number().int().min(1).max(4).default(1) }).parse(req.body);
   const account = await inTransaction(async (db) => {
     await requireService(db, 'new_accounts');
     await db.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [user.id]);
     const waiting = await db.query(`SELECT 1 FROM accounts WHERE user_id = $1 AND status = 'pending'`, [user.id]);
     if (waiting.rowCount) throw conflict('You already have an account waiting for approval.');
-    const saved = (await db.query('INSERT INTO accounts (user_id, type) VALUES ($1, $2) RETURNING id, account_number, type, status, balance', [user.id, type])).rows[0];
+    const saved = (await db.query('INSERT INTO accounts (user_id, type, branch_id) VALUES ($1, $2, $3) RETURNING id, account_number, type, status, balance', [user.id, type, branchId])).rows[0];
     await audit(db, user.id, 'account.requested', saved.account_number);
     return saved;
   });
@@ -125,7 +125,12 @@ customer.delete('/beneficiaries/:id', async (req, res) => {
 
 // ---- Loans ----
 customer.get('/loans', async (req, res) => {
-  res.json((await pool.query('SELECT id, principal, months, annual_rate, total_payable, outstanding, purpose, status, created_at FROM loans WHERE user_id = $1 ORDER BY id DESC', [currentUser(req).id])).rows);
+  const id = currentUser(req).id;
+  const [loans, plan] = await Promise.all([
+    pool.query('SELECT id, principal, months, annual_rate, total_payable, outstanding, purpose, status, created_at FROM loans WHERE user_id = $1 ORDER BY id DESC', [id]),
+    pool.query('SELECT i.loan_id, i.n, i.due_day, i.amount, i.paid, i.was_late FROM loan_instalments i JOIN loans l ON l.id = i.loan_id WHERE l.user_id = $1 ORDER BY i.loan_id, i.n', [id]),
+  ]);
+  res.json(loans.rows.map((l) => ({ ...l, instalments: plan.rows.filter((i) => i.loan_id === l.id) })));
 });
 customer.post('/loans', async (req, res) => {
   const body = z.object({ accountId: v.id, amount: v.amount, months: z.number().int().min(3).max(60), purpose: v.reason, pin: v.pin }).parse(req.body);

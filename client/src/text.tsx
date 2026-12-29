@@ -13,7 +13,7 @@ const english: Record<string, string> = {
   debit_atm: 'Cash machine', debit_shop: 'Debit card', plan_deposit: 'Savings plan', plan_payout: 'Plan ended', tax: 'Tax', excise_duty: 'Excise duty', payment_return: 'Payment returned', recharge: 'Mobile recharge', wallet: 'Mobile wallet', bank: 'Other bank', qr: 'Bangla QR', processing: 'On the way', requested: 'Waiting for the bank', payments: 'Bills and payments',
   card_officer: 'Card officer', inactive: 'Not active yet', part_paid: 'Partly paid', cash: 'Cash advance', late_fee: 'Late fee', card_purchase: 'Card purchase', card_cash: 'Card cash advance', card_payment: 'Card payment', card_charge: 'Card charge', card_refund: 'Card refund', points: 'Points used',
   loan_disbursement: 'Loan paid out', loan_repayment: 'Loan payment', unauthorised_transaction: 'I did not make this transaction', transfer_problem: 'Transfer problem',
-  cash_deposit: 'Cash deposit', recommended: 'Waiting for manager', submitted: 'Waiting for check', loan_applications: 'Loan applications', new_accounts: 'New accounts',
+  cash_deposit: 'Cash deposit', recommended: 'Waiting for manager', submitted: 'Waiting for check', loan_applications: 'Loan applications', new_accounts: 'New accounts', unused: 'Not used',
 };
 const plain = (value: string) => english[value] ?? value.charAt(0).toUpperCase() + value.slice(1).replaceAll('_', ' ');
 

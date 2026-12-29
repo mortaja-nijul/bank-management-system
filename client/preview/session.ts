@@ -1,10 +1,11 @@
 /** One browser tab is one session. Reloading the page starts again. */
-const current: { userId?: number } = {};
+let current: Record<string, unknown> = {};
 const session = Object.assign(() => (req: any) => {
   req.sessionID = 'preview';
-  req.session = {
-    get userId() { return current.userId; }, set userId(v) { current.userId = v; },
-    regenerate(done: () => void) { current.userId = undefined; done(); }, destroy(done: () => void) { current.userId = undefined; done(); },
-  };
+  const clear = (done: () => void) => { current = {}; done(); };
+  req.session = new Proxy({}, {
+    get: (_, name: string) => (name === 'regenerate' || name === 'destroy' ? clear : current[name]),
+    set: (_, name: string, value) => { current[name] = value; return true; },
+  });
 }, {});
 export default session;

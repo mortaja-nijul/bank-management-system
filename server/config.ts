@@ -63,6 +63,7 @@ export const rules = {
   billLimit: 100_000_00,
   rechargeMin: 20_00,
   rechargeMax: 5_000_00,
+  positivePayFrom: 50_000_00,      // a cheque of this much must first be told to the bank
   pinTries: 3,
   loginTries: 5,
   lockMinutes: 15,
