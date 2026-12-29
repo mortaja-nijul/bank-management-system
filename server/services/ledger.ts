@@ -3,7 +3,8 @@ import { AppError, conflict } from '../errors';
 
 export type Account = { id: number; account_number: string; user_id: number | null; type: string; status: string; balance: number };
 type Posting = {
-  kind: 'deposit' | 'withdrawal' | 'transfer' | 'loan_disbursement' | 'loan_repayment' | 'card_purchase' | 'card_cash' | 'card_payment' | 'card_charge' | 'card_refund';
+  kind: 'deposit' | 'withdrawal' | 'transfer' | 'loan_disbursement' | 'loan_repayment' | 'card_purchase' | 'card_cash' | 'card_payment' | 'card_charge' | 'card_refund'
+    | 'debit_atm' | 'debit_shop' | 'plan_deposit' | 'plan_payout' | 'interest' | 'tax' | 'excise_duty' | 'payment' | 'payment_return' | 'fee';
   fromId: number; toId: number; amount: number; note?: string; performedBy: number; key: string;
 };
 
@@ -18,7 +19,7 @@ export async function lockAccounts(db: Db, ids: number[]): Promise<Map<number, A
   return new Map(found.rows.map((a) => [a.id, a]));
 }
 
-export async function bankAccount(db: Db, name: 'CASH' | 'LOANS' | 'CARDS' | 'MERCHANTS' | 'CARD_INCOME'): Promise<number> {
+export async function bankAccount(db: Db, name: 'CASH' | 'LOANS' | 'CARDS' | 'MERCHANTS' | 'CARD_INCOME' | 'PLANS' | 'OUTSIDE' | 'INTEREST' | 'TAX' | 'FEES'): Promise<number> {
   return (await db.query('SELECT id FROM accounts WHERE account_number = $1', [name])).rows[0].id;
 }
 
@@ -45,7 +46,7 @@ export async function post(db: Db, p: Posting): Promise<{ id: number; balances: 
   for (const [accountId, change] of [[p.fromId, -p.amount], [p.toId, p.amount]]) {
     let after: number | null = null;
     if (accounts.has(accountId)) {
-      const updated = await db.query('UPDATE accounts SET balance = balance + $1 WHERE id = $2 RETURNING balance', [change, accountId]);
+      const updated = await db.query('UPDATE accounts SET balance = balance + $1, year_high = greatest(year_high, balance + $1) WHERE id = $2 RETURNING balance', [change, accountId]);
       after = updated.rows[0].balance as number;
       balances.set(accountId, after);
     }
@@ -69,8 +70,13 @@ export async function checkLedger(db: Db) {
     `SELECT (SELECT coalesce(sum(balance), 0)::bigint FROM cards) AS owed, (SELECT coalesce(sum(amount), 0)::bigint FROM card_entries) AS history,
             (SELECT coalesce(-sum(e.amount), 0)::bigint FROM ledger_entries e JOIN accounts a ON a.id = e.account_id WHERE a.account_number = 'CARDS') AS book`)).rows[0];
   const cardsMatch = cards.owed === cards.history && cards.owed === cards.book;
+  // Money inside DPS and FDR plans must match the bank's PLANS book.
+  const plans = (await db.query(
+    `SELECT (SELECT coalesce(sum(held), 0)::bigint FROM savings_plans) AS held,
+            (SELECT coalesce(sum(e.amount), 0)::bigint FROM ledger_entries e JOIN accounts a ON a.id = e.account_id WHERE a.account_number = 'PLANS') AS book`)).rows[0];
+  const plansMatch = plans.held === plans.book;
   return {
-    ok: total.rows[0].total === 0 && !wrongBalances.rowCount && !wrongTransactions.rowCount && cardsMatch, cardsMatch, cardsOwed: cards.owed,
+    ok: total.rows[0].total === 0 && !wrongBalances.rowCount && !wrongTransactions.rowCount && cardsMatch && plansMatch, cardsMatch, plansMatch, cardsOwed: cards.owed,
     total: total.rows[0].total, wrongBalances: wrongBalances.rows, wrongTransactions: wrongTransactions.rows,
   };
 }

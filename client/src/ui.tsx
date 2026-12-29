@@ -58,6 +58,7 @@ const tones = { good: 'bg-good-tint text-good', bad: 'bg-bad-tint text-bad', war
 const toneOf: Record<string, keyof typeof tones> = {
   active: 'good', completed: 'good', resolved: 'good', repaid: 'good', pending: 'warn', under_review: 'warn', submitted: 'warn', recommended: 'plain',
   locked: 'bad', inactive: 'warn', paid: 'good', part_paid: 'warn', overdue: 'bad', approved: 'good',
+  processing: 'plain', returned: 'bad', matured: 'good', requested: 'warn', stopped: 'bad', finished: 'good',
   in_progress: 'plain', open: 'warn', frozen: 'bad', closed: 'bad', rejected: 'bad', declined: 'bad',
 };
 export const Badge = ({ tone = 'plain', children }: { tone?: keyof typeof tones; children: ReactNode }) => (

@@ -1,5 +1,8 @@
 import { inTransaction, type Db } from '../db';
 import { runCardDay } from './card-bills';
+import { runPaymentDay } from './payments';
+import { runSavingsDay } from './savings';
+import { runScheduleDay } from './schedules';
 
 /** The bank's own date. It equals the real date in Dhaka unless a demo bank has moved it forward. */
 export async function today(db: Db): Promise<string> {
@@ -16,7 +19,12 @@ export async function catchUp(moveDays = 0): Promise<{ day: string; daysDone: nu
     if (moveDays) await db.query('UPDATE bank_calendar SET offset_days = offset_days + $1', [moveDays]);
     const until = await today(db);
     const days = (await db.query(`SELECT generate_series($1::date + 1, $2::date, '1 day')::date::text AS day`, [calendar.last_day, until])).rows;
-    for (const { day } of days) await runCardDay(db, day);
+    for (const { day } of days) {
+      await runSavingsDay(db, day);
+      await runPaymentDay(db, day);
+      await runScheduleDay(db, day);
+      await runCardDay(db, day);
+    }
     await db.query('UPDATE bank_calendar SET last_day = greatest(last_day, $1::date)', [until]);
     return { day: until, daysDone: days.length };
   });

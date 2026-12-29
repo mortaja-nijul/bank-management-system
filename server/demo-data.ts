@@ -4,6 +4,11 @@ import type { Role } from './permissions';
 import { today } from './services/calendar';
 import { runCardDay } from './services/card-bills';
 import { applyForCard, buy, changeCard, openDispute, reviewCard } from './services/cards';
+import { issueDebitCard, requestDebitCard } from './services/debit-cards';
+import { pay } from './services/payments';
+import { openPlan } from './services/savings';
+import { addSchedule } from './services/schedules';
+import { addMonths } from './services/daily';
 import { handleCash } from './services/cash';
 import { bankAccount, post } from './services/ledger';
 import { applyForLoan, reviewLoan } from './services/loans';
@@ -100,6 +105,20 @@ export async function fillDemoData(DEMO_PASSWORD: string, DEMO_PIN: string) {
   await applyForCard(as('customer2'), { ...cardForm, work: 'business', product: 'teesta', birthDate: '1991-11-02', monthlyIncome: 35_000_00, accountId: account.customer2, limit: 60_000_00 });
   const large = await applyForCard(as('rokeya'), { ...cardForm, product: 'barendra', birthDate: '1988-07-21', monthlyIncome: 120_000_00, accountId: account.rokeya, limit: 300_000_00 });
   await reviewCard(as('cards'), large.id, true, 300_000_00, 'Salary certificate and tax papers checked.');
+
+  // Savings, payments and debit cards.
+  await openPlan(as('customer'), { kind: 'dps', accountId: account.customer, amount: 2_000_00, months: 36, autoRenew: false }, randomUUID());
+  await openPlan(as('customer2'), { kind: 'fdr', accountId: account.customer2, amount: 50_000_00, months: 3, autoRenew: true }, randomUUID());
+  const bill = { accountId: account.customer, kind: 'bill', name: 'Electricity', number: '40127788', amount: 1_340_00, note: '' } as const;
+  await pay(as('customer'), bill, randomUUID());
+  await pay(as('customer'), { accountId: account.customer, kind: 'recharge', name: 'Prepaid', number: '01712345678', amount: 199_00, note: '' }, randomUUID());
+  await pay(as('customer'), { accountId: account.customer, kind: 'bank', network: 'beftn', name: 'Karatoa Bank', number: '1234567890', amount: 5_000_00, note: '' }, randomUUID());
+  await addSchedule(pool, id.customer, 'bill', bill, 'month', addMonths(await today(pool), 1));
+  await pay(as('customer2'), { accountId: account.customer2, kind: 'wallet', name: 'Mobile wallet', number: '01912345678', amount: 25_000_00, note: 'New phone' }, randomUUID());
+  const debit = await requestDebitCard(as('customer'), account.customer);
+  await issueDebitCard(as('cards'), debit.id, true);
+  await pool.query(`UPDATE debit_cards SET status = 'active' WHERE id = $1`, [debit.id]);
+  await requestDebitCard(as('customer2'), account.customer2);
 
   const complain = async (login: string, category: string, subject: string, message: string, dueInHours: number) => {
     const complaint = (await pool.query(

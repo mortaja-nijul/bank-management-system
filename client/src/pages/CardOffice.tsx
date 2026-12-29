@@ -96,3 +96,20 @@ function DemoCalendar({ onMove }: { onMove: () => void }) {
     </div>{action.notice}</Card>
   );
 }
+
+export function DebitRequests() {
+  const { t, digits, date } = useText();
+  const load = useLoad<{ id: number; customer: string; account: string; last4: string | null; status: string; created_at: string }[]>('/staff/debit-cards');
+  const action = useAction();
+  const decide = (id: number, approve: boolean) => action.run(async () => { await api.post(`/staff/debit-cards/${id}/decision`, { approve }); load.reload(); }, t('Done.'));
+  return (
+    <Page title={t('Debit cards')} intro={t('A new card starts switched off. The customer activates it with their PIN.')}>
+      {action.notice}
+      <Card><Loaded from={load} empty={t('Nothing is waiting.')}>{(rows) => <Table rows={rows} columns={[
+        { head: t('Customer'), cell: (r) => <><span className="font-semibold">{r.customer}</span><span className="block text-muted">{t('Account')} •••• {digits(r.account)}</span></> },
+        { head: t('Date'), cell: (r) => date(r.created_at) }, { head: t('Card'), cell: (r) => r.last4 && `•••• ${digits(r.last4)}` }, { head: t('Status'), cell: (r) => <Status value={r.status} /> },
+        { head: '', right: true, cell: (r) => r.status === 'requested' ? <span className="flex justify-end gap-2"><Button busy={action.busy} onClick={() => decide(r.id, true)}>{t('Give card')}</Button><Button kind="soft" busy={action.busy} onClick={() => decide(r.id, false)}>{t('Decline')}</Button></span> : null },
+      ]} />}</Loaded></Card>
+    </Page>
+  );
+}

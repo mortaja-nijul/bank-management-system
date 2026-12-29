@@ -72,9 +72,12 @@ customer.post('/lock', async (req, res) => {
   await pool.query('UPDATE users SET digital_locked = true WHERE id = $1', [user.id]);
   const stopped = await pool.query(
     `UPDATE transfers SET status = 'rejected', decision_note = 'Customer locked the account', decided_at = now() WHERE requested_by = $1 AND status = 'under_review' RETURNING id`, [user.id]);
-  await audit(pool, user.id, 'customer.locked', '', { stoppedTransfers: stopped.rowCount });
+  const payments = await pool.query(`UPDATE payments SET status = 'rejected', decision_note = 'Customer locked the account' WHERE user_id = $1 AND status = 'under_review' RETURNING id`, [user.id]);
+  await pool.query(`UPDATE debit_cards SET status = 'locked' WHERE user_id = $1 AND status = 'active'`, [user.id]);
+  const count = (stopped.rowCount ?? 0) + (payments.rowCount ?? 0);
+  await audit(pool, user.id, 'customer.locked', '', { stoppedTransfers: count });
   await notify(pool, user.id, 'Your account is locked. No money can be sent until the bank talks to you.');
-  res.json({ ok: true, stoppedTransfers: stopped.rowCount });
+  res.json({ ok: true, stoppedTransfers: count });
 });
 customer.get('/logins', async (req, res) => {
   res.json((await pool.query('SELECT success, ip, device, created_at FROM login_events WHERE user_id = $1 ORDER BY id DESC LIMIT 20', [currentUser(req).id])).rows);

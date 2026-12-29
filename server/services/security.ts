@@ -31,7 +31,7 @@ export async function checkPin(userId: number, pin: string) {
   if (problem) throw problem;
 }
 
-export async function requireService(db: Db, name: 'transfers' | 'loan_applications' | 'new_accounts' | 'cards') {
+export async function requireService(db: Db, name: 'transfers' | 'loan_applications' | 'new_accounts' | 'cards' | 'debit_cards' | 'savings_plans' | 'payments') {
   const service = (await db.query('SELECT is_active, message FROM services WHERE name = $1', [name])).rows[0];
   if (!service.is_active) throw new AppError(503, service.message || 'This service is paused for safety. Your money is safe.');
 }

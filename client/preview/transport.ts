@@ -5,6 +5,7 @@ import { fillDemoData } from '../../server/demo-data';
 import { handleErrors } from '../../server/middleware';
 import first from '../../server/migrations/001_init.sql?raw';
 import second from '../../server/migrations/002_cards.sql?raw';
+import third from '../../server/migrations/003_savings_payments.sql?raw';
 import { engine } from './pg';
 
 export type Answer = { status: number; body: any };
@@ -20,7 +21,7 @@ async function start() {
   const [main, init, data] = await Promise.all([file('db/pglite.wasm'), file('db/initdb.wasm'), file('db/start.json')]);
   const [pgliteWasmModule, initdbWasmModule, fsBundle] = await Promise.all([main.arrayBuffer().then(WebAssembly.compile), init.arrayBuffer().then(WebAssembly.compile), data.json().then(({ data }) => new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))]))]);
   engine.db = await PGlite.create({ pgliteWasmModule, initdbWasmModule, fsBundle } as any);
-  for (const migration of [first, second]) await inTransaction((db) => db.query(migration));
+  for (const migration of [first, second, third]) await inTransaction((db) => db.query(migration));
   await fillDemoData(process.env.DEMO_PASSWORD!, process.env.DEMO_PIN!);
   return createApp() as any;
 }

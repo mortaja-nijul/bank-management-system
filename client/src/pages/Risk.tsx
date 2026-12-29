@@ -3,25 +3,31 @@ import { api, useLoad } from '../api';
 import { useText } from '../text';
 import { Badge, Button, Card, Loaded, Page, ReasonDialog, Table, useAction } from '../ui';
 
-type Held = { id: number; amount: number; note: string; risk_reasons: string[]; created_at: string; from_account: string; customer: string; to_account: string };
+type Held = { id: number; reference: string; path: 'transfers' | 'payments'; amount: number; note: string; risk_reasons: string[]; created_at: string; customer: string; way: string };
 export function HeldTransfers() {
   const { t, money, digits, time, message } = useText();
-  const load = useLoad<Held[]>('/staff/risk/transfers');
+  const transfers = useLoad<any[]>('/staff/risk/transfers');
+  const payments = useLoad<any[]>('/staff/risk/payments');
+  const reload = () => { transfers.reload(); payments.reload(); };
   const [asking, setAsking] = useState<{ row: Held; approve: boolean } | null>(null);
+  const rows: Held[] | undefined = transfers.data && payments.data && [
+    ...transfers.data.map((r) => ({ ...r, path: 'transfers', reference: `TRF-${String(r.id).padStart(6, '0')}`, way: `${r.from_account} → ${r.to_account}` })),
+    ...payments.data.map((r) => ({ ...r, path: 'payments', way: `${t(r.name)} ${r.number}` })),
+  ].sort((a, b) => a.created_at.localeCompare(b.created_at));
   return (
     <Page title={t('Safety checks')} intro={t('These transfers look unusual. Call the customer first. No money has moved yet.')}>
-      <Loaded from={load} empty={t('Nothing is waiting.')}>{(rows) => (
-        <div className="space-y-4">{rows.map((r) => (
-          <Card key={r.id}>
+      <Loaded from={{ data: rows, error: transfers.error ?? payments.error, reload }} empty={t('Nothing is waiting.')}>{(list) => (
+        <div className="space-y-4">{list.map((r) => (
+          <Card key={r.reference}>
             <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-              <div><p className="text-2xl font-semibold tabular-nums">{money(r.amount)}</p><p>{r.customer} · {digits(r.from_account)} → {digits(r.to_account)}</p><p className="text-sm text-muted">TRF-{digits(String(r.id).padStart(6, '0'))} · {time(r.created_at)}{r.note && ` · ${r.note}`}</p><div className="mt-3 flex gap-2">{r.risk_reasons.map((x) => <Badge key={x} tone="warn">{message(x)}</Badge>)}</div></div>
+              <div><p className="text-2xl font-semibold tabular-nums">{money(r.amount)}</p><p>{r.customer} · {digits(r.way)}</p><p className="text-sm text-muted">{digits(r.reference)} · {time(r.created_at)}{r.note && ` · ${r.note}`}</p><div className="mt-3 flex flex-wrap gap-2">{r.risk_reasons.map((x) => <Badge key={x} tone="warn">{message(x)}</Badge>)}</div></div>
               <div className="flex gap-2"><Button onClick={() => setAsking({ row: r, approve: true })}>{t('Release')}</Button><Button kind="danger" onClick={() => setAsking({ row: r, approve: false })}>{t('Stop it')}</Button></div>
             </div>
           </Card>
         ))}</div>
       )}</Loaded>
       {asking && <ReasonDialog title={asking.approve ? t('Release this transfer') : t('Stop this transfer')} detail={`${asking.row.customer} · ${money(asking.row.amount)}`} confirm={asking.approve ? t('Release') : t('Stop it')} danger={!asking.approve} onClose={() => setAsking(null)}
-        onConfirm={async (note) => { await api.post(`/staff/risk/transfers/${asking.row.id}/decision`, { approve: asking.approve, note }); load.reload(); }} />}
+        onConfirm={async (note) => { await api.post(`/staff/risk/${asking.row.path}/${asking.row.id}/decision`, { approve: asking.approve, note }); reload(); }} />}
     </Page>
   );
 }

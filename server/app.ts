@@ -10,6 +10,7 @@ import { auth } from './routes/auth';
 import { cards, staffCards } from './routes/cards';
 import { complaints } from './routes/complaints';
 import { customer } from './routes/customer';
+import { payments, staffPayments } from './routes/payments';
 import { staff } from './routes/staff';
 
 export function createApp() {
@@ -51,9 +52,11 @@ export function createApp() {
 
   app.use('/api/auth', auth);
   app.use('/api/my/cards', cards);
+  app.use('/api/my', payments);
   app.use('/api/my', customer);
   app.use('/api/complaints', complaints);
   app.use('/api/staff/cards', staffCards);
+  app.use('/api/staff', staffPayments);
   app.use('/api/staff', staff);
   app.use('/api', (_req, res) => { res.status(404).json({ error: 'Not found.' }); });
   app.use(handleErrors);

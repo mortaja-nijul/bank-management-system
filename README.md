@@ -4,7 +4,7 @@
 
 A bank management system built around real problems reported in Bangladeshi banks. Every person, account and taka in it is made up.
 
-**Status:** accounts, transfers, cash, loans, complaints and credit cards work on computers and phones. Debit cards, savings plans, bill payments and cheques come next.
+**Status:** accounts, transfers, cash, loans, complaints and credit cards work on computers and phones. So do debit cards, monthly savings (DPS), fixed deposits (FDR), bills, recharge, wallets, other banks, Bangla QR and payments on a date.
 
 **Tech:** React, TypeScript, Tailwind CSS, Node.js, Express, PostgreSQL, Vitest
 
@@ -14,13 +14,13 @@ A bank management system built around real problems reported in Bangladeshi bank
 
 | Role | Can do | Cannot do |
 |---|---|---|
-| Customer | Own accounts, transfers, credit card, loans, complaints, emergency lock | See anyone else's data |
+| Customer | Own accounts, transfers, bills, savings plans, cards, loans, complaints, emergency lock | See anyone else's data |
 | Teller | Cash deposits and withdrawals from a counted drawer | Approve large cash |
 | Manager | Approve accounts, large cash, loans and large card limits; see late complaints | Handle cash |
 | Loan officer | Check loan applications | Pay a loan out |
-| Card officer | Check card applications and wrong charges | Approve a limit above Tk 2 lakh |
+| Card officer | Give debit cards, check credit card applications and wrong charges | Approve a limit above Tk 2 lakh |
 | Support | Answer complaints | See any balance |
-| Risk officer | Check suspicious transfers, unlock customers, pause one service | Start a transfer |
+| Risk officer | Check suspicious transfers and payments, unlock customers, pause one service | Start a transfer |
 | Auditor | Read everything important, check the ledger | Change anything |
 | Admin | Manage staff logins | See or move money |
 
@@ -31,6 +31,16 @@ The rules are in one file: [`server/permissions.ts`](server/permissions.ts).
 The card rules follow Bangladesh Bank's [Guidelines on Credit Card Operations of Banks (March 2026)](https://bangladeshtradeportal.gov.bd/kcfinder/upload/files/Legal_1774420785.pdf): who can get a card, the highest limit, at least 14 days to pay, interest only on the unpaid part, one late fee that never grows, cash up to half of the limit, and an answer to a wrong charge within 30 days. Prices such as the interest rate and the late fee are this project's own.
 
 In demo mode the card officer can move the bank's date forward, so a month of bills takes one click.
+
+## Savings, tax and payments
+
+Nothing here connects to a real network. Other banks, wallets, billers and shops are pretend, and the three other banks are made up.
+
+- **Interest** is simple interest, so a customer can check it by hand. Tax is 10% with proof of a tax return and 15% without.
+- **Excise duty** is cut once a year from the highest balance. The amounts are in `server/config.ts` and follow news of the 2026-27 budget. They can change every June.
+- **Other banks:** NPSB is instant, BEFTN arrives on the next working day, and RTGS is for Tk 1 lakh or more on working days.
+- **Safety:** a large first payment to a new wallet or bank waits for the risk officer, just like a transfer inside the bank.
+- **Bangla QR** uses the EMVCo format with a checksum, so a changed code is refused.
 
 ## Run it
 
@@ -60,7 +70,7 @@ docker compose exec db createdb -U bank bank_test
 npm test
 ```
 
-80 tests cover every role against every protected address, money limits, double clicks, transfers at the same moment, stolen passwords dishonest staff, card bills, interest and late fees. After each money test, the whole ledger is checked again.
+130 tests cover every role against every protected address, money limits, double clicks, transfers at the same moment, stolen passwords dishonest staff, card bills, savings interest, tax, payments on a date and QR codes. After each money test, the whole ledger is checked again.
 
 ## Read more
 
