@@ -1,0 +1,6 @@
+{
+  // Cloudflare serves the same page as Vercel. There is no server code here.
+  "name": "bank-of-north-bengal",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist/preview" }
+}
