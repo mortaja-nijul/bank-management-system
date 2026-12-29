@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRightLeft, Banknote, Bell, ClipboardList, CreditCard, FileSearch, Gauge, HandCoins, House, Languages, LifeBuoy, LogOut, Moon, PauseCircle, PiggyBank, ReceiptText, Scale, Search, ShieldAlert, ShieldCheck, Sun, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Banknote, Bell, ClipboardList, CreditCard, FileSearch, Gauge, HandCoins, House, IdCard, Languages, LifeBuoy, LogOut, Moon, PauseCircle, PiggyBank, ReceiptText, Scale, ScrollText, Search, ShieldAlert, ShieldCheck, Sun, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import { api, session, useLoad } from './api';
@@ -6,10 +6,12 @@ import { Mark } from './Mark';
 import { Alerts } from './pages/Alerts';
 import { AllCards, CardApplications, CardDisputes, DebitRequests } from './pages/CardOffice';
 import { Cards } from './pages/Cards';
+import { ChequeDesk, Cheques } from './pages/Cheques';
 import { Complaints } from './pages/Complaints';
 import { AccountPage, Home } from './pages/CustomerHome';
 import { CustomerLoans } from './pages/CustomerLoans';
 import { Pay } from './pages/Pay';
+import { Profile } from './pages/Profile';
 import { Savings } from './pages/Savings';
 import { Security } from './pages/Security';
 import { Transfer } from './pages/Transfer';
@@ -34,11 +36,14 @@ const menus: Record<string, Item[]> = {
     { path: '/savings', label: 'Savings', icon: PiggyBank, page: <Savings /> },
     { path: '/cards', label: 'Cards', icon: CreditCard, page: <Cards /> },
     { path: '/loans', label: 'Loans', icon: HandCoins, page: <CustomerLoans /> },
+    { path: '/cheques', label: 'Cheques', icon: ScrollText, page: <Cheques /> },
+    { path: '/profile', label: 'My profile', icon: IdCard, page: <Profile /> },
     { path: '/complaints', label: 'Complaints', icon: LifeBuoy, page: <Complaints /> },
     { path: '/security', label: 'Security', icon: ShieldCheck, page: <Security /> },
   ],
   teller: [
     { path: '/', label: 'Cash desk', icon: Banknote, page: <CashDesk /> },
+    { path: '/cheques', label: 'Cheques', icon: ScrollText, page: <ChequeDesk /> },
     { path: '/find', label: 'Find account', icon: Search, page: <FindAccount /> },
   ],
   manager: [

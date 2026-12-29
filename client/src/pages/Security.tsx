@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useMe } from '../App';
 import { api, useLoad } from '../api';
 import { useText } from '../text';
+import { TwoStep } from './TwoStep';
 import { Badge, Button, Card, Dialog, Form, Input, Loaded, Notice, Page, Table, useAction } from '../ui';
 
 export function Security() {
@@ -23,6 +24,7 @@ export function Security() {
         {user.digital_locked && <div className="mt-3"><Notice tone="warn">{t('A risk officer must check who you are and unlock it.')}</Notice></div>}
       </Card>
       {user.is_demo && <Notice>{t('This is a shared demo login, so its PIN and password cannot be changed.')}</Notice>}
+      <TwoStep />
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
           <h2 className="mb-3">{user.has_pin ? t('Change transaction PIN') : t('Set transaction PIN')}</h2>
@@ -45,7 +47,7 @@ export function Security() {
         <h2 className="mb-3">{t('Recent logins')}</h2>
         <Loaded from={logins}>{(rows) => <Table rows={rows} columns={[
           { head: t('Time'), cell: (r) => time(r.created_at) },
-          { head: t('Result'), cell: (r) => <Badge tone={r.success ? 'good' : 'bad'}>{r.success ? t('Logged in') : t('Wrong password')}</Badge> },
+          { head: t('Result'), cell: (r) => <Badge tone={r.success ? 'good' : 'bad'}>{r.success ? t('Logged in') : t('Wrong password or code')}</Badge> },
           { head: t('Device'), cell: (r) => <span className="line-clamp-1 break-all text-muted">{r.device}</span> },
         ]} />}</Loaded>
       </Card>

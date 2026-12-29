@@ -90,7 +90,7 @@ staffCards.get('/', allow('card:view'), async (_req, res) => {
 });
 staffCards.get('/applications', allow('card:view'), async (_req, res) => {
   res.json((await pool.query(
-    `SELECT a.id, a.product, a.work, a.monthly_income, a.monthly_debt, a.requested_limit, a.approved_limit, a.status, a.officer_note, a.created_at, u.full_name AS customer, date_part('year', age(a.birth_date))::int AS age,
+    `SELECT a.id, a.user_id, a.product, a.work, a.monthly_income, a.monthly_debt, a.requested_limit, a.approved_limit, a.status, a.officer_note, a.created_at, u.full_name AS customer, date_part('year', age(a.birth_date))::int AS age,
             (SELECT coalesce(sum(e.amount) FILTER (WHERE e.amount > 0), 0)::bigint / 3 FROM ledger_entries e WHERE e.account_id = a.account_id AND e.created_at > now() - interval '3 months') AS average_monthly_income,
             NOT EXISTS (SELECT 1 FROM card_bills b JOIN cards c ON c.id = b.card_id WHERE c.user_id = a.user_id AND b.status = 'overdue') AS clean_history
      FROM card_applications a JOIN users u ON u.id = a.user_id ORDER BY a.status IN ('submitted','recommended') DESC, a.id DESC LIMIT 100`)).rows);

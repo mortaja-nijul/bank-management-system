@@ -81,7 +81,8 @@ export type Form = { product: Product; birthDate: string; hasEtin: boolean; work
 export async function eligibilityOf(db: Db, userId: number, form: Form) {
   const known = (await db.query(
     `SELECT EXISTS (SELECT 1 FROM accounts WHERE user_id = $1 AND status = 'active') AS account,
-            NOT EXISTS (SELECT 1 FROM card_bills b JOIN cards c ON c.id = b.card_id WHERE c.user_id = $1 AND b.status = 'overdue') AS clean,
+            NOT EXISTS (SELECT 1 FROM card_bills b JOIN cards c ON c.id = b.card_id WHERE c.user_id = $1 AND b.status = 'overdue')
+              AND NOT EXISTS (SELECT 1 FROM loan_instalments i JOIN loans l ON l.id = i.loan_id WHERE l.user_id = $1 AND i.was_late) AS clean,
             (SELECT coalesce(sum(credit_limit), 0)::bigint FROM cards WHERE user_id = $1 AND status <> 'closed') AS limits,
             date_part('year', age($2::date, $3::date))::int AS age`, [userId, await today(db), form.birthDate])).rows[0];
   return checkEligibility({ ...form, age: known.age, hasCheckedAccount: known.account, cleanHistory: known.clean, otherCardLimits: known.limits });

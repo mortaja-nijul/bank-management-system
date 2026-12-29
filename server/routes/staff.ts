@@ -29,20 +29,22 @@ staff.get('/accounts/lookup/:accountNumber', allow('account:lookup'), async (req
 staff.get('/accounts', allow('account:list'), async (req, res) => {
   const status = z.enum(['pending', 'active', 'frozen', 'closed']).optional().parse(req.query.status);
   res.json((await pool.query(
-    `SELECT a.id, a.account_number, a.type, a.status, a.balance, a.created_at, u.full_name, u.email FROM accounts a JOIN users u ON u.id = a.user_id
-     WHERE ($1::text IS NULL OR a.status = $1) AND (u.full_name ILIKE $2 OR a.account_number LIKE $2) ORDER BY a.id DESC LIMIT 50 OFFSET $3`,
-    [status ?? null, search(req.query.search), (v.page.parse(req.query.page) - 1) * 50])).rows);
+    `SELECT a.id, a.account_number, a.type, a.status, a.balance, a.created_at, u.full_name, u.email, b.name AS branch, coalesce(k.status, 'missing') AS papers FROM accounts a JOIN users u ON u.id = a.user_id JOIN branches b ON b.id = a.branch_id LEFT JOIN kyc k ON k.user_id = u.id
+     WHERE ($4::int IS NULL OR a.branch_id = $4) AND ($1::text IS NULL OR a.status = $1) AND (u.full_name ILIKE $2 OR a.account_number LIKE $2) ORDER BY a.id DESC LIMIT 50 OFFSET $3`,
+    [status ?? null, search(req.query.search), (v.page.parse(req.query.page) - 1) * 50, currentUser(req).branch_id])).rows);
 });
 const allowedChanges: Record<string, string[]> = { pending: ['active', 'closed'], active: ['frozen', 'closed'], frozen: ['active'], closed: [] };
 staff.post('/accounts/:id/status', allow('account:manage'), async (req, res) => {
   const manager = currentUser(req);
   const { status, reason } = z.object({ status: z.enum(['active', 'frozen', 'closed']), reason: v.reason }).parse(req.body);
   await inTransaction(async (db) => {
-    const account = (await db.query(`SELECT * FROM accounts WHERE id = $1 AND type <> 'internal' FOR UPDATE`, [v.id.parse(req.params.id)])).rows[0];
+    const account = (await db.query(`SELECT * FROM accounts WHERE id = $1 AND type <> 'internal' AND ($2::int IS NULL OR branch_id = $2) FOR UPDATE`, [v.id.parse(req.params.id), manager.branch_id])).rows[0];
     if (!account) throw notFound('Account');
     if (!allowedChanges[account.status].includes(status)) throw conflict(`An account that is ${account.status} cannot become ${status}.`);
+    if (account.status === 'pending' && status === 'active' && !(await db.query(`SELECT 1 FROM kyc WHERE user_id = $1 AND status = 'approved'`, [account.user_id])).rowCount) throw conflict('Check the customer’s papers first.');
     if (status === 'closed' && account.balance > 0) throw conflict('Empty the account before closing it.');
     if (status === 'closed' && (await db.query(`SELECT 1 FROM loans WHERE account_id = $1 AND status IN ('submitted','recommended','active')`, [account.id])).rowCount) throw conflict('This account has an open loan.');
+    if (status === 'closed' && (await db.query(`SELECT 1 FROM savings_plans WHERE account_id = $1 AND status = 'active'`, [account.id])).rowCount) throw conflict('This account has an open savings plan.');
     await db.query('UPDATE accounts SET status = $2 WHERE id = $1', [account.id, status]);
     await notify(db, account.user_id, `Your account ending ${account.account_number.slice(-4)} is now ${status}. Reason: ${reason}`);
     await audit(db, manager.id, `account.${status}`, account.account_number, { from: account.status, reason });
@@ -74,46 +76,49 @@ staff.post('/cash', allow('cash:handle'), async (req, res) => {
 });
 
 // ---- Manager ----
-staff.get('/cash/pending', allow('cash:approve'), async (_req, res) => {
+staff.get('/cash/pending', allow('cash:approve'), async (req, res) => {
   res.json((await pool.query(
     `SELECT r.id, r.kind, r.amount, r.note, r.created_at, a.account_number, u.full_name AS teller FROM cash_requests r
-     JOIN accounts a ON a.id = r.account_id JOIN users u ON u.id = r.requested_by WHERE r.status = 'pending' ORDER BY r.id`)).rows);
+     JOIN accounts a ON a.id = r.account_id JOIN users u ON u.id = r.requested_by WHERE r.status = 'pending' AND ($1::int IS NULL OR u.branch_id IS NULL OR u.branch_id = $1) ORDER BY r.id`, [currentUser(req).branch_id])).rows);
 });
 staff.post('/cash/:id/decision', allow('cash:approve'), async (req, res) => {
   await decideCash(currentUser(req), v.id.parse(req.params.id), decision.parse(req.body).approve);
   res.json({ ok: true });
 });
-staff.get('/drawers', allow('cash:approve'), async (_req, res) => {
+staff.get('/drawers', allow('cash:approve'), async (req, res) => {
   res.json((await pool.query(
     `SELECT d.id, u.full_name AS teller, d.opening_cash, d.expected, d.counted, d.counted - d.expected AS difference, d.opened_at, d.closed_at, d.review_note
-     FROM cash_drawers d JOIN users u ON u.id = d.teller_id ORDER BY (d.counted <> d.expected AND d.reviewed_by IS NULL) DESC NULLS LAST, d.id DESC LIMIT 50`)).rows);
+     FROM cash_drawers d JOIN users u ON u.id = d.teller_id WHERE $1::int IS NULL OR u.branch_id IS NULL OR u.branch_id = $1 ORDER BY (d.counted <> d.expected AND d.reviewed_by IS NULL) DESC NULLS LAST, d.id DESC LIMIT 50`, [currentUser(req).branch_id])).rows);
 });
 staff.post('/drawers/:id/review', allow('cash:approve'), async (req, res) => {
   const { note } = z.object({ note: v.reason }).parse(req.body);
   const id = v.id.parse(req.params.id);
-  const saved = await pool.query('UPDATE cash_drawers SET reviewed_by = $2, review_note = $3 WHERE id = $1 AND closed_at IS NOT NULL AND reviewed_by IS NULL', [id, currentUser(req).id, note]);
+  const saved = await pool.query('UPDATE cash_drawers SET reviewed_by = $2, review_note = $3 WHERE id = $1 AND closed_at IS NOT NULL AND reviewed_by IS NULL AND ($4::int IS NULL OR EXISTS (SELECT 1 FROM users u WHERE u.id = teller_id AND (u.branch_id IS NULL OR u.branch_id = $4)))', [id, currentUser(req).id, note, currentUser(req).branch_id]);
   if (!saved.rowCount) throw conflict('This drawer is not waiting for a review.');
   await audit(pool, currentUser(req).id, 'drawer.reviewed', `drawer ${id}`, { note });
   res.json({ ok: true });
 });
-staff.get('/reports/summary', allow('report:view'), async (_req, res) => {
-  const [accounts, daily, loans, waiting] = await Promise.all([
+staff.get('/reports/summary', allow('report:view'), async (req, res) => {
+  const [accounts, daily, loans, waiting, branches, savings] = await Promise.all([
     pool.query(`SELECT status, count(*)::int AS count, sum(balance)::bigint AS balance FROM accounts WHERE type <> 'internal' GROUP BY status`),
     pool.query(`SELECT to_char(created_at AT TIME ZONE 'Asia/Dhaka', 'YYYY-MM-DD') AS day, kind, count(*)::int AS count, sum(amount)::bigint AS amount
                 FROM transactions WHERE created_at > now() - interval '14 days' GROUP BY 1, 2 ORDER BY 1`),
     pool.query(`SELECT status, count(*)::int AS count, coalesce(sum(outstanding) FILTER (WHERE status = 'active'), 0)::bigint AS outstanding FROM loans GROUP BY status`),
-    pool.query(`SELECT (SELECT count(*)::int FROM accounts WHERE status = 'pending') AS accounts, (SELECT count(*)::int FROM cash_requests WHERE status = 'pending') AS cash,
+    pool.query(`SELECT (SELECT count(*)::int FROM accounts WHERE status = 'pending' AND ($1::int IS NULL OR branch_id = $1)) AS accounts,
+                (SELECT count(*)::int FROM cash_requests r JOIN users u ON u.id = r.requested_by WHERE r.status = 'pending' AND ($1::int IS NULL OR u.branch_id IS NULL OR u.branch_id = $1)) AS cash,
                 (SELECT count(*)::int FROM loans WHERE status = 'recommended') AS loans, (SELECT count(*)::int FROM card_applications WHERE status = 'recommended') AS cards, (SELECT count(*)::int FROM transfers WHERE status = 'under_review') AS transfers,
                 (SELECT count(*)::int FROM complaints WHERE status <> 'resolved' AND due_at < now()) AS late_complaints,
-                (SELECT count(*)::int FROM cash_drawers WHERE counted <> expected AND reviewed_by IS NULL) AS drawer_differences`),
+                (SELECT count(*)::int FROM cash_drawers d JOIN users u ON u.id = d.teller_id WHERE counted <> expected AND reviewed_by IS NULL AND ($1::int IS NULL OR u.branch_id IS NULL OR u.branch_id = $1)) AS drawer_differences, (SELECT count(*)::int FROM kyc k WHERE k.status = 'submitted' AND ($1::int IS NULL OR NOT EXISTS (SELECT 1 FROM accounts a WHERE a.user_id = k.user_id) OR EXISTS (SELECT 1 FROM accounts a WHERE a.user_id = k.user_id AND a.branch_id = $1))) AS papers`, [currentUser(req).branch_id]),
+    pool.query(`SELECT b.id, b.name, count(a.id)::int AS count, coalesce(sum(a.balance), 0)::bigint AS balance FROM branches b LEFT JOIN accounts a ON a.branch_id = b.id AND a.type <> 'internal' AND a.status <> 'closed' GROUP BY b.id ORDER BY b.id`),
+    pool.query(`SELECT kind, count(*)::int AS count, sum(held)::bigint AS balance FROM savings_plans WHERE status = 'active' GROUP BY kind ORDER BY kind`),
   ]);
-  res.json({ accounts: accounts.rows, daily: daily.rows, loans: loans.rows, waiting: waiting.rows[0] });
+  res.json({ accounts: accounts.rows, daily: daily.rows, loans: loans.rows, waiting: waiting.rows[0], branches: branches.rows, savings: savings.rows });
 });
 
 // ---- Loans ----
 staff.get('/loans', allow('loan:view'), async (_req, res) => {
   res.json((await pool.query(
-    `SELECT l.id, l.principal, l.months, l.annual_rate, l.total_payable, l.outstanding, l.purpose, l.status, l.officer_note, l.created_at, u.full_name AS customer,
+    `SELECT l.id, l.user_id, l.principal, l.months, l.annual_rate, l.total_payable, l.outstanding, l.purpose, l.status, l.officer_note, l.created_at, u.full_name AS customer,
             (SELECT coalesce(sum(e.amount) FILTER (WHERE e.amount > 0), 0)::bigint / 3 FROM ledger_entries e WHERE e.account_id = l.account_id AND e.created_at > now() - interval '3 months') AS average_monthly_income
      FROM loans l JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT 100`)).rows);
 });
@@ -179,12 +184,12 @@ staff.get('/ledger/check', allow('ledger:check'), async (_req, res) => res.json(
 // ---- Admin: staff logins only ----
 const staffRole = z.enum(roles).exclude(['customer']);
 staff.get('/users', allow('user:manage'), async (_req, res) => {
-  res.json((await pool.query(`SELECT id, full_name, email, role, is_active, is_demo, created_at FROM users WHERE role <> 'system' ORDER BY role, id LIMIT 500`)).rows);
+  res.json((await pool.query(`SELECT u.id, u.full_name, u.email, u.role, u.is_active, u.is_demo, u.created_at, b.name AS branch FROM users u LEFT JOIN branches b ON b.id = u.branch_id WHERE u.role <> 'system' ORDER BY u.role, u.id LIMIT 500`)).rows);
 });
 staff.post('/users', allow('user:manage'), async (req, res) => {
-  const body = z.object({ fullName: v.fullName, email: v.email, password: v.newPassword, role: staffRole }).parse(req.body);
-  const saved = await pool.query('INSERT INTO users (full_name, email, password_hash, role) VALUES ($1, $2, $3, $4) ON CONFLICT (email) DO NOTHING RETURNING id, full_name, email, role',
-    [body.fullName, body.email, await hash(body.password), body.role]);
+  const body = z.object({ fullName: v.fullName, email: v.email, password: v.newPassword, role: staffRole, branchId: v.id.nullable().default(null) }).parse(req.body);
+  const saved = await pool.query('INSERT INTO users (full_name, email, password_hash, role, branch_id) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (email) DO NOTHING RETURNING id, full_name, email, role',
+    [body.fullName, body.email, await hash(body.password), body.role, body.branchId]);
   if (!saved.rowCount) throw conflict('This email already has a login.');
   await audit(pool, currentUser(req).id, 'user.created', body.email, { role: body.role });
   res.status(201).json(saved.rows[0]);

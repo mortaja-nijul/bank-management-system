@@ -9,9 +9,10 @@ import { pay } from './services/payments';
 import { openPlan } from './services/savings';
 import { addSchedule } from './services/schedules';
 import { addMonths } from './services/daily';
+import { decideBook, payCheque, requestBook, stopCheque, tellCheque } from './services/cheques';
 import { handleCash } from './services/cash';
 import { bankAccount, post } from './services/ledger';
-import { applyForLoan, reviewLoan } from './services/loans';
+import { applyForLoan, decideLoan, reviewLoan } from './services/loans';
 import { hash } from './services/security';
 import { requestTransfer } from './services/transfers';
 
@@ -45,6 +46,12 @@ export async function fillDemoData(DEMO_PASSWORD: string, DEMO_PIN: string) {
       id[login] = (await db.query(`INSERT INTO users (full_name, email, password_hash, role, pin_hash, digital_locked) VALUES ($1, $2, $3, 'customer', $4, $5) RETURNING id`,
         [name, `${login}@example.com`, await hash(randomUUID()), pin, locked])).rows[0].id;
       account[login] = await open(id[login], 'savings');
+    }
+    // Two accounts belong to Bogura, so the Rangpur manager cannot change them.
+    await db.query('UPDATE accounts SET branch_id = 2 WHERE id = ANY($1)', [[account.rokeya, account.jahid]]);
+    await db.query('UPDATE users SET branch_id = 1 WHERE id = ANY($1)', [[id.teller, id.manager]]);
+    for (const [login, birthDate, work, nominee, relation, status] of [['customer', '1996-04-14', 'Office job', 'Salma Rahman', 'Mother', 'approved'], ['customer2', '1991-11-02', 'Shop owner', 'Mitu Hasan', 'Husband or wife', 'submitted'], ['rokeya', '1988-07-21', 'Tailor', 'Abdul Khatun', 'Father', 'approved'], ['jahid', '1985-01-30', 'Shop owner', 'Jamal Hossain', 'Brother or sister', 'approved']]) {
+      await db.query(`INSERT INTO kyc (user_id, birth_date, phone, address, occupation, nid_last4, nominee_name, nominee_relation, status) VALUES ($1, $2, '01712345678', 'House 12, Station Road, Rangpur', $3, '4521', $4, $5, $6)`, [id[login], birthDate, work, nominee, relation, status]);
     }
     account.customer = a;
     account.customer2 = b;
@@ -119,6 +126,21 @@ export async function fillDemoData(DEMO_PASSWORD: string, DEMO_PIN: string) {
   await issueDebitCard(as('cards'), debit.id, true);
   await pool.query(`UPDATE debit_cards SET status = 'active' WHERE id = $1`, [debit.id]);
   await requestDebitCard(as('customer2'), account.customer2);
+
+  // A running loan and some cheques. Cheque 1000001 can be tried at the teller's desk.
+  const running = await applyForLoan(as('customer'), { accountId: account.customer, amount: 60_000_00, months: 12, purpose: 'Laptop for work' });
+  await reviewLoan(as('loan'), running.id, true, 'Regular salary and no late payments.');
+  await decideLoan(as('manager'), running.id, true);
+  const [ayesha, tanvir] = [await requestBook(as('customer'), account.customer, 10), await requestBook(as('customer2'), account.customer2, 10)];
+  await decideBook(as('teller'), ayesha.id, true);
+  await decideBook(as('teller'), tanvir.id, true);
+  const [told, , stopped] = (await pool.query('SELECT number FROM cheques WHERE book_id = $1 ORDER BY number', [ayesha.id])).rows;
+  await tellCheque(as('customer'), told.number, 60_000_00, 'Tanvir Hasan');
+  await stopCheque(as('customer'), stopped.number);
+  const bounced = (await pool.query('SELECT min(number)::bigint AS number FROM cheques WHERE book_id = $1', [tanvir.id])).rows[0].number;
+  await tellCheque(as('customer2'), bounced, 500_000_00, 'Ayesha Rahman');
+  await payCheque(as('teller'), { number: bounced, amount: 500_000_00, toAccountNumber: await numberOf('customer') }).catch(() => {}); // comes back: not enough balance
+  await requestBook(as('rokeya'), account.rokeya, 25);
 
   const complain = async (login: string, category: string, subject: string, message: string, dueInHours: number) => {
     const complaint = (await pool.query(

@@ -4,7 +4,7 @@ import { AppError, conflict } from '../errors';
 export type Account = { id: number; account_number: string; user_id: number | null; type: string; status: string; balance: number };
 type Posting = {
   kind: 'deposit' | 'withdrawal' | 'transfer' | 'loan_disbursement' | 'loan_repayment' | 'card_purchase' | 'card_cash' | 'card_payment' | 'card_charge' | 'card_refund'
-    | 'debit_atm' | 'debit_shop' | 'plan_deposit' | 'plan_payout' | 'interest' | 'tax' | 'excise_duty' | 'payment' | 'payment_return' | 'fee';
+    | 'debit_atm' | 'debit_shop' | 'plan_deposit' | 'plan_payout' | 'interest' | 'tax' | 'excise_duty' | 'payment' | 'payment_return' | 'fee' | 'cheque';
   fromId: number; toId: number; amount: number; note?: string; performedBy: number; key: string;
 };
 

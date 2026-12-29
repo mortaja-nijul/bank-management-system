@@ -12,13 +12,14 @@ export function Login({ onLogin }: { onLogin: () => Promise<void> }) {
   const { t, status, language } = useText();
   const go = useNavigate();
   const demo = useLoad<Demo>('/demo-logins');
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [form, setForm] = useState({ fullName: '', email: '', password: '' });
+  const [mode, setMode] = useState<'login' | 'register' | 'code'>('login');
+  const [form, setForm] = useState({ fullName: '', email: '', password: '', code: '' });
   const action = useAction();
   const set = (name: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [name]: e.target.value });
 
-  const enter = (email: string, password: string) => action.run(async () => { await api.post('/auth/login', { email, password }); go('/'); await onLogin(); });
-  const submit = () => mode === 'login' ? enter(form.email, form.password)
+  const enter = (email: string, password: string) => action.run(async () => { if ((await api.post('/auth/login', { email, password })).needsCode) { setMode('code'); return; } go('/'); await onLogin(); });
+  const submit = () => mode === 'code' ? action.run(async () => { await api.post('/auth/code', { code: form.code }); go('/'); await onLogin(); })
+    : mode === 'login' ? enter(form.email, form.password)
     : action.run(async () => { await api.post('/auth/register', form); await api.post('/auth/login', { email: form.email, password: form.password }); go('/'); await onLogin(); }, t('Welcome! Set your PIN, then open an account.'));
 
   return (
@@ -35,7 +36,18 @@ export function Login({ onLogin }: { onLogin: () => Promise<void> }) {
       <div className="flex flex-col p-6">
         <div className="flex justify-end gap-1"><LookSwitches /></div>
         <div className="m-auto w-full max-w-lg space-y-7 py-6">
-          <div className="pop">
+          {mode === 'code' && (
+            <div className="pop">
+              <h1 className="mb-1">{t('One more step')}</h1>
+              <p className="mb-4 text-muted">{t('Open your authenticator app and write the code you see.')}</p>
+              <Form onSubmit={submit}>
+                <Input label={t('Code from the app, or a saved code')} value={form.code} onChange={set('code')} autoComplete="one-time-code" maxLength={10} autoFocus required />
+                {action.notice}
+                <div className="flex flex-wrap items-center gap-3"><Button type="submit" busy={action.busy}>{t('Log in')}</Button><button type="button" className="text-sm font-semibold text-main-text underline underline-offset-4" onClick={() => { setMode('login'); setForm({ ...form, password: '', code: '' }); }}>{t('Back')}</button></div>
+              </Form>
+            </div>
+          )}
+          {mode !== 'code' && <div className="pop">
             <h1 className="mb-4">{mode === 'login' ? t('Log in') : t('Create a customer login')}</h1>
             <Form onSubmit={submit}>
               {mode === 'register' && <Input label={t('Full name')} value={form.fullName} onChange={set('fullName')} autoComplete="name" required minLength={2} />}
@@ -50,8 +62,8 @@ export function Login({ onLogin }: { onLogin: () => Promise<void> }) {
                 </button>
               </div>
             </Form>
-          </div>
-          {!!demo.data?.logins.length && (
+          </div>}
+          {mode !== 'code' && !!demo.data?.logins.length && (
             <div className="pop">
               <h2>{t('Or try one role')}</h2>
               <p className="mb-3 text-sm text-muted">{t('One click logs you in. No password needed.')}</p>

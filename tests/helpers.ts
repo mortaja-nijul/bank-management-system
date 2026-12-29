@@ -35,3 +35,4 @@ export const send = (who: Login, from: Acc, to: Acc, amount: string, key: string
   who.agent.post('/api/my/transfers').set('Idempotency-Key', key).send({ fromAccountId: from.id, toAccountNumber: to.account_number, amount, pin });
 export const cash = (teller: Login, kind: string, to: Acc, amount: string, key: string = randomUUID()) =>
   teller.agent.post('/api/staff/cash').set('Idempotency-Key', key).send({ kind, accountNumber: to.account_number, amount });
+export const papers = { birthDate: '1998-05-20', phone: '01712345678', address: 'House 12, Station Road, Rangpur', occupation: 'Teacher', nid: '1234567890', nomineeName: 'Rahima Begum', nomineeRelation: 'Mother' };

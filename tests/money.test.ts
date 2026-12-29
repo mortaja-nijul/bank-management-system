@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pool } from '../server/db';
 import { checkLedger } from '../server/services/ledger';
-import { account, balance, cash, login, PIN, send } from './helpers';
+import { account, balance, cash, login, PIN, papers, send } from './helpers';
 
 // After every single test the books must still add up.
 afterEach(async () => expect(await checkLedger(pool)).toMatchObject({ ok: true, total: 0 }));
@@ -202,7 +202,12 @@ describe('accounts and complaints', () => {
     const acc = (await customer.agent.post('/api/my/accounts').send({ type: 'savings' }).expect(201)).body;
     await teller.agent.post('/api/staff/drawer/open').send({ openingCash: '0' }).expect(201);
     await cash(teller, 'deposit', acc, '100').expect(409);
-    await manager.agent.post(`/api/staff/accounts/${acc.id}/status`).send({ status: 'active', reason: 'Papers checked' }).expect(200);
+    const approve = () => manager.agent.post(`/api/staff/accounts/${acc.id}/status`).send({ status: 'active', reason: 'Papers checked' });
+    await approve().expect(409); // no papers yet
+    await customer.agent.post('/api/my/kyc').send(papers).expect(201);
+    await approve().expect(409); // papers not checked yet
+    await manager.agent.post(`/api/staff/kyc/${customer.id}/decision`).send({ approve: true, note: 'All papers match' }).expect(200);
+    await approve().expect(200);
     await cash(teller, 'deposit', acc, '100').expect(201);
     await manager.agent.post(`/api/staff/accounts/${acc.id}/status`).send({ status: 'closed', reason: 'Customer asked' }).expect(409);
   });

@@ -1,7 +1,10 @@
 import { rules } from '../config';
-import { inTransaction } from '../db';
+import { inTransaction, type Db } from '../db';
 import { AppError, conflict, notFound } from '../errors';
 import type { User } from '../middleware';
+import { today } from './calendar';
+import { systemUser } from './cards';
+import { addMonths, attempt } from './daily';
 import { bankAccount, post } from './ledger';
 import { audit, notify, reference, taka } from './records';
 import { requireService, requireUnlocked } from './security';
@@ -48,6 +51,7 @@ export async function decideLoan(manager: User, loanId: number, approve: boolean
       await post(db, { kind: 'loan_disbursement', fromId: await bankAccount(db, 'LOANS'), toId: loan.account_id, amount: loan.principal, note: reference('LON', loanId), performedBy: manager.id, key: `loan:${loanId}` });
     }
     await db.query('UPDATE loans SET status = $2, manager_id = $3 WHERE id = $1', [loanId, approve ? 'active' : 'declined', manager.id]);
+    if (approve) await makePlan(db, loan, await today(db));
     await notify(db, loan.user_id, `Loan ${reference('LON', loanId)} was ${approve ? `approved. ${taka(loan.principal)} is in your account. If you did not apply for a loan, tell us now` : 'declined'}.`);
     await audit(db, manager.id, approve ? 'loan.approved' : 'loan.declined', reference('LON', loanId));
   });
@@ -67,11 +71,52 @@ export async function repayLoan(user: User, loanId: number, amount: number, key:
     if (amount > loan.outstanding) throw new AppError(422, `Only ${taka(loan.outstanding)} is left to pay.`);
     // Principal and interest both go to the LOANS book in this version.
     await post(db, { kind: 'loan_repayment', fromId: loan.account_id, toId: await bankAccount(db, 'LOANS'), amount, note: reference('LON', loanId), performedBy: user.id, key });
-    const outstanding = loan.outstanding - amount;
-    const status = outstanding === 0 ? 'repaid' : 'active';
-    await db.query('UPDATE loans SET outstanding = $2, status = $3 WHERE id = $1', [loanId, outstanding, status]);
-    await notify(db, user.id, `Loan payment of ${taka(amount)} received. ${taka(outstanding)} left.`);
+    const { outstanding, status } = await countPayment(db, loan, amount);
     await audit(db, user.id, 'loan.repayment', reference('LON', loanId), { amount });
     return { outstanding, status };
   });
+}
+
+type Loan = { id: number; user_id: number; account_id: number; months: number; total_payable: number; outstanding: number };
+
+/** One line for each month. The last one takes the small rest, so the lines add up to exactly the total. */
+export function instalments(total: number, months: number): number[] {
+  const each = Math.ceil(total / months);
+  return Array.from({ length: months }, (_, i) => Math.max(0, Math.min(each, total - each * i))).filter((a) => a > 0);
+}
+async function makePlan(db: Db, loan: Loan, day: string) {
+  for (const [i, amount] of instalments(loan.total_payable, loan.months).entries()) {
+    await db.query('INSERT INTO loan_instalments (loan_id, n, due_day, amount) VALUES ($1, $2, $3, $4)', [loan.id, i + 1, addMonths(day, i + 1), amount]);
+  }
+}
+
+/** Fills the oldest unpaid instalment first. Extra money goes to the next ones. */
+async function countPayment(db: Db, loan: Loan, amount: number) {
+  let rest = amount;
+  for (const i of (await db.query('SELECT n, amount - paid AS open FROM loan_instalments WHERE loan_id = $1 AND paid < amount ORDER BY n', [loan.id])).rows) {
+    if (!rest) break;
+    const part = Math.min(rest, i.open);
+    await db.query('UPDATE loan_instalments SET paid = paid + $3 WHERE loan_id = $1 AND n = $2', [loan.id, i.n, part]);
+    rest -= part;
+  }
+  const outstanding = loan.outstanding - amount;
+  const status = outstanding === 0 ? 'repaid' : 'active';
+  await db.query('UPDATE loans SET outstanding = $2, status = $3 WHERE id = $1', [loan.id, outstanding, status]);
+  await notify(db, loan.user_id, `Loan payment of ${taka(amount)} received. ${taka(outstanding)} left.`);
+  return { outstanding, status };
+}
+
+/** Takes each instalment on its day. If the balance is too small, it is marked late and tried again every day. */
+export async function runLoanDay(db: Db, day: string) {
+  for (const { id } of (await db.query(`SELECT DISTINCT l.id FROM loans l JOIN loan_instalments i ON i.loan_id = l.id WHERE l.status = 'active' AND i.paid < i.amount AND i.due_day <= $1 ORDER BY l.id`, [day])).rows) {
+    const loan = (await db.query<Loan>('SELECT * FROM loans WHERE id = $1 FOR UPDATE', [id])).rows[0];
+    const due: number = (await db.query('SELECT sum(amount - paid)::bigint AS due FROM loan_instalments WHERE loan_id = $1 AND due_day <= $2', [id, day])).rows[0].due;
+    const failed = await attempt(db, async () => {
+      await post(db, { kind: 'loan_repayment', fromId: loan.account_id, toId: await bankAccount(db, 'LOANS'), amount: due, note: reference('LON', id), performedBy: await systemUser(db), key: `loan:${id}:${day}` });
+      await countPayment(db, loan, due);
+    });
+    if (!failed) continue;
+    const late = await db.query('UPDATE loan_instalments SET was_late = true WHERE loan_id = $1 AND due_day = $2 AND paid < amount RETURNING n', [id, day]);
+    if (late.rowCount) await notify(db, loan.user_id, `Loan ${reference('LON', id)}: ${taka(due)} could not be taken on ${day}. Add money today. A late payment counts in your credit history.`);
+  }
 }

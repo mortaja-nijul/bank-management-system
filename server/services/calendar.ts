@@ -1,5 +1,6 @@
 import { inTransaction, type Db } from '../db';
 import { runCardDay } from './card-bills';
+import { runLoanDay } from './loans';
 import { runPaymentDay } from './payments';
 import { runSavingsDay } from './savings';
 import { runScheduleDay } from './schedules';
@@ -22,6 +23,7 @@ export async function catchUp(moveDays = 0): Promise<{ day: string; daysDone: nu
     for (const { day } of days) {
       await runSavingsDay(db, day);
       await runPaymentDay(db, day);
+      await runLoanDay(db, day);
       await runScheduleDay(db, day);
       await runCardDay(db, day);
     }

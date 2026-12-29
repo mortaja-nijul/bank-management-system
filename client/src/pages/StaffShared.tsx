@@ -4,10 +4,11 @@ import { Link } from 'react-router-dom';
 import { useMe } from '../App';
 import { api, useLoad } from '../api';
 import { useText } from '../text';
+import { CreditButton } from './CreditHistory';
 import { Badge, Button, Card, Form, Input, Loaded, Page, ReasonDialog, Select, Stat, Status, Table, useAction } from '../ui';
 
-export type StaffAccount = { id: number; account_number: string; type: string; status: string; balance: number; created_at: string; full_name: string; email: string };
-export type StaffLoan = { id: number; principal: number; months: number; annual_rate: number; total_payable: number; outstanding: number; purpose: string; status: string; officer_note: string | null; created_at: string; customer: string; average_monthly_income: number };
+export type StaffAccount = { id: number; account_number: string; type: string; status: string; balance: number; created_at: string; full_name: string; email: string; branch: string; papers: string };
+export type StaffLoan = { id: number; user_id: number; principal: number; months: number; annual_rate: number; total_payable: number; outstanding: number; purpose: string; status: string; officer_note: string | null; created_at: string; customer: string; average_monthly_income: number };
 
 export function FindAccount() {
   const { t, status, digits, money } = useText();
@@ -45,7 +46,7 @@ export function AccountList() {
         </div>
         <Loaded from={load} empty={t('No account found.')}>{(rows) => <Table rows={rows} columns={[
           { head: t('Customer'), cell: (r) => <><span className="font-semibold">{r.full_name}</span><span className="block text-muted">{r.email}</span></> },
-          { head: t('Account'), cell: (r) => <>{digits(r.account_number)}<span className="block text-muted">{status(r.type)}</span></> },
+          { head: t('Account'), cell: (r) => <>{digits(r.account_number)}<span className="block text-muted">{status(r.type)} · {t(r.branch)}</span></> },
           { head: t('Status'), cell: (r) => <Status value={r.status} /> },
           { head: t('Balance'), right: true, cell: (r) => money(r.balance) },
           ...(user.role === 'manager' ? [{ head: '', right: true, cell: (r: StaffAccount) => <span className="flex justify-end gap-2">{(choices[r.status] ?? []).map((to) => <Button key={to} kind="soft" onClick={() => setAsking({ account: r, to })}>{labels[to]}</Button>)}</span> }] : []),
@@ -57,12 +58,12 @@ export function AccountList() {
   );
 }
 
-type Summary = { accounts: { status: string; count: number; balance: number }[]; daily: { day: string; kind: string; count: number; amount: number }[]; loans: { status: string; count: number; outstanding: number }[]; waiting: Record<string, number> };
+type Summary = { accounts: { status: string; count: number; balance: number }[]; daily: { day: string; kind: string; count: number; amount: number }[]; loans: { status: string; count: number; outstanding: number }[]; waiting: Record<string, number>; branches: { id: number; name: string; count: number; balance: number }[]; savings: { kind: string; count: number; balance: number }[] };
 export function Overview() {
   const { t, status, count, money, date } = useText();
   const { user } = useMe();
   const load = useLoad<Summary>('/staff/reports/summary');
-  const tiles: [string, string, string][] = [['accounts', t('New accounts'), '/approvals'], ['cash', t('Large cash'), '/approvals'], ['loans', t('Loans to approve'), '/approvals'], ['cards', t('Large card limits'), '/approvals'], ['late_complaints', t('Late complaints'), '/complaints'], ['drawer_differences', t('Drawer differences'), '/drawers'], ['transfers', t('Safety checks (risk officer)'), '']];
+  const tiles: [string, string, string][] = [['accounts', t('New accounts'), '/approvals'], ['papers', t('Customer papers'), '/approvals'], ['cash', t('Large cash'), '/approvals'], ['loans', t('Loans to approve'), '/approvals'], ['cards', t('Large card limits'), '/approvals'], ['late_complaints', t('Late complaints'), '/complaints'], ['drawer_differences', t('Drawer differences'), '/drawers'], ['transfers', t('Safety checks (risk officer)'), '']];
   return (
     <Page title={user.role === 'manager' ? t('Hello, {name}', { name: user.full_name.split(' ')[0] }) : t('Reports')} intro={t('What is waiting in the bank right now.')}>
       <Loaded from={load}>{(s) => (
@@ -79,6 +80,16 @@ export function Overview() {
             <Card>
               <h2 className="mb-3">{t('Loans')}</h2>
               <Table rows={s.loans.map((a) => ({ ...a, id: a.status }))} columns={[{ head: t('Status'), cell: (r) => <Status value={r.status} /> }, { head: t('Loans'), right: true, cell: (r) => count(r.count) }, { head: t('Left to pay'), right: true, cell: (r) => money(r.outstanding) }]} />
+            </Card>
+          </div>
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            <Card>
+              <h2 className="mb-3">{t('Branches')}</h2>
+              <Table rows={s.branches} columns={[{ head: t('Branch'), cell: (r) => t(r.name) }, { head: t('Accounts'), right: true, cell: (r) => count(r.count) }, { head: t('Balance'), right: true, cell: (r) => money(r.balance) }]} />
+            </Card>
+            <Card>
+              <h2 className="mb-3">{t('Savings plans')}</h2>
+              <Table rows={s.savings.map((a) => ({ ...a, id: a.kind }))} columns={[{ head: t('Type'), cell: (r) => (r.kind === 'dps' ? t('Monthly savings (DPS)') : t('Fixed deposit (FDR)')) }, { head: t('How many'), right: true, cell: (r) => count(r.count) }, { head: t('Balance'), right: true, cell: (r) => money(r.balance) }]} />
             </Card>
           </div>
           <Card>
@@ -107,7 +118,7 @@ export function StaffLoans() {
               [t('Loan amount'), money(l.principal)], [t('How long'), t('{n} months', { n: digits(l.months) })], [t('Each month'), money(Math.round(l.total_payable / l.months))], [t('Average money in, each month'), money(l.average_monthly_income)],
             ].map(([k, v]) => <div key={k}><dt className="text-sm text-muted">{k}</dt><dd className="font-semibold tabular-nums">{v}</dd></div>)}</dl>
             {l.officer_note && <p className="mt-3 rounded-xl bg-tint px-4 py-3 text-sm">{t('Officer’s note')}: {l.officer_note}</p>}
-            {officer && l.status === 'submitted' && <div className="mt-4 flex gap-2"><Button onClick={() => setAsking({ loan: l, approve: true })}>{t('Send to manager')}</Button><Button kind="danger" onClick={() => setAsking({ loan: l, approve: false })}>{t('Decline')}</Button></div>}
+            {officer && <div className="mt-4 flex flex-wrap gap-2">{l.status === 'submitted' && <><Button onClick={() => setAsking({ loan: l, approve: true })}>{t('Send to manager')}</Button><Button kind="danger" onClick={() => setAsking({ loan: l, approve: false })}>{t('Decline')}</Button></>}<CreditButton userId={l.user_id} name={l.customer} /></div>}
           </Card>
         ))}</div>
       )}</Loaded>

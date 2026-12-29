@@ -4,7 +4,12 @@
 
 A bank management system built around real problems reported in Bangladeshi banks. Every person, account and taka in it is made up.
 
-**Status:** accounts, transfers, cash, loans, complaints and credit cards work on computers and phones. So do debit cards, monthly savings (DPS), fixed deposits (FDR), bills, recharge, wallets, other banks, Bangla QR and payments on a date.
+**Status:** finished, on computers and phones.
+
+- **Everyday banking:** accounts in four branches, transfers, cash, cheques, bills, recharge, wallets, other banks, Bangla QR and payments on a date
+- **Cards and savings:** credit cards, debit cards, monthly savings (DPS) and fixed deposits (FDR)
+- **Loans:** a schedule for every month, automatic payments and a credit history
+- **Safety:** customer papers with a nominee, two-step login, an emergency lock and a complaint deadline
 
 **Tech:** React, TypeScript, Tailwind CSS, Node.js, Express, PostgreSQL, Vitest
 
@@ -14,10 +19,10 @@ A bank management system built around real problems reported in Bangladeshi bank
 
 | Role | Can do | Cannot do |
 |---|---|---|
-| Customer | Own accounts, transfers, bills, savings plans, cards, loans, complaints, emergency lock | See anyone else's data |
-| Teller | Cash deposits and withdrawals from a counted drawer | Approve large cash |
-| Manager | Approve accounts, large cash, loans and large card limits; see late complaints | Handle cash |
-| Loan officer | Check loan applications | Pay a loan out |
+| Customer | Own accounts, transfers, bills, savings plans, cards, cheques, loans, papers, complaints, emergency lock | See anyone else's data |
+| Teller | Cash from a counted drawer, cheque books, paying cheques | Approve large cash |
+| Manager | Check papers, approve accounts, large cash, loans and large card limits; see late complaints | Handle cash, or change an account of another branch |
+| Loan officer | Check loan applications and credit history | Pay a loan out |
 | Card officer | Give debit cards, check credit card applications and wrong charges | Approve a limit above Tk 2 lakh |
 | Support | Answer complaints | See any balance |
 | Risk officer | Check suspicious transfers and payments, unlock customers, pause one service | Start a transfer |
@@ -41,6 +46,14 @@ Nothing here connects to a real network. Other banks, wallets, billers and shops
 - **Other banks:** NPSB is instant, BEFTN arrives on the next working day, and RTGS is for Tk 1 lakh or more on working days.
 - **Safety:** a large first payment to a new wallet or bank waits for the risk officer, just like a transfer inside the bank.
 - **Bangla QR** uses the EMVCo format with a checksum, so a changed code is refused.
+
+## Branches, papers and cheques
+
+- **Branches:** Rangpur, Bogura, Rajshahi and Dinajpur. A branch manager sees only the accounts, papers, cash requests and drawers of that branch. Loans and card limits go to any manager.
+- **Papers (KYC):** a new account opens only after the manager approves the customer's papers and nominee. Only the last 4 digits of the national ID are kept.
+- **Cheques:** from Tk 50,000 the customer must first tell the bank the amount and the name (positive pay). A changed amount or name is refused, and the customer gets an alert. The limit is this project's own.
+- **Two-step login:** a code from an authenticator app (TOTP, [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238)). Each code works once. The demo logins cannot switch it on, so create your own customer to try it.
+- **Credit history:** real banks ask the central bank's CIB. This one looks only at its own records.
 
 ## Run it
 
@@ -70,7 +83,7 @@ docker compose exec db createdb -U bank bank_test
 npm test
 ```
 
-130 tests cover every role against every protected address, money limits, double clicks, transfers at the same moment, stolen passwords dishonest staff, card bills, savings interest, tax, payments on a date and QR codes. After each money test, the whole ledger is checked again.
+149 tests cover every role against every protected address, money limits, double clicks, transfers at the same moment, stolen passwords, dishonest staff, card bills, savings interest, tax, payments on a date, QR codes, cheques, two-step login, loan schedules and branches. After each money test, the whole ledger is checked again.
 
 ## Read more
 
@@ -79,4 +92,4 @@ npm test
 
 ## Limits of this version
 
-One branch, one currency, and transfers only inside this bank. Card shops are pretend, and only the last 4 digits of a card are ever made or kept. It does not send SMS or email, and it does not check national IDs. It is a learning project, not software for a real bank.
+One currency. Other banks, wallets, billers and card shops are pretend, and only the last 4 digits of a card are ever made or kept. It does not send SMS or email. A manager reads the customer's papers, but nothing checks a national ID with the government. It is a learning project, not software for a real bank.
