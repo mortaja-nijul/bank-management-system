@@ -1,0 +1,39 @@
+@import 'tailwindcss';
+@source './**/*.tsx';
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* The whole look is set here. Change a colour once and every screen follows. */
+:root {
+  --page: #f1f5fc; --card: #ffffff; --ink: #14233f; --muted: #55647f; --line: #d7e0ef;
+  --main: #1d4fa8; --main-hover: #183f88; --on-main: #ffffff; --tint: #e3ecfb; --main-text: #1d4fa8;
+  --good: #17683f; --good-tint: #dff3e7; --bad: #a92a2a; --bad-tint: #fbe6e6; --warn: #7d5200; --warn-tint: #fcefd2;
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  --page: #0c1424; --card: #152038; --ink: #e8eef9; --muted: #a3b0c9; --line: #2a3959;
+  --main: #2c62c4; --main-hover: #3a72d8; --on-main: #ffffff; --tint: #1f3157; --main-text: #9dbffb;
+  --good: #7fd6a4; --good-tint: #173a2a; --bad: #ffa3a3; --bad-tint: #432028; --warn: #f3c56d; --warn-tint: #3d3017;
+  color-scheme: dark;
+}
+@theme inline {
+  --font-sans: 'Manrope Variable', 'Hind Siliguri', system-ui, sans-serif;
+  --color-page: var(--page); --color-card: var(--card); --color-ink: var(--ink); --color-muted: var(--muted); --color-line: var(--line);
+  --color-main: var(--main); --color-main-hover: var(--main-hover); --color-on-main: var(--on-main); --color-tint: var(--tint); --color-main-text: var(--main-text);
+  --color-good: var(--good); --color-good-tint: var(--good-tint); --color-bad: var(--bad); --color-bad-tint: var(--bad-tint); --color-warn: var(--warn); --color-warn-tint: var(--warn-tint);
+}
+@layer base {
+  body { @apply bg-page font-sans text-[15px] leading-relaxed text-ink; }
+  h1 { @apply text-2xl font-semibold leading-tight; }
+  h2 { @apply text-base font-semibold; }
+  button:not(:disabled), a { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--main-text); outline-offset: 2px; }
+  dialog { margin: auto; }
+  dialog::backdrop { background: rgb(8 15 30 / 0.55); }
+}
+/* "Playful pop" */
+@keyframes pop { 0% { opacity: 0; transform: scale(0.94); } 65% { transform: scale(1.015); } 100% { opacity: 1; transform: none; } }
+.pop { animation: pop 0.38s ease-out both; }
+.pop:nth-child(2) { animation-delay: 0.06s; }
+.pop:nth-child(3) { animation-delay: 0.12s; }
+.pop:nth-child(4) { animation-delay: 0.18s; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
