@@ -85,12 +85,12 @@ export type Column<R> = { head: string; cell: (row: R) => ReactNode; right?: boo
 export function Table<R extends { id?: number | string }>({ rows, columns }: { rows: R[]; columns: Column<R>[] }) {
   return (
     <div className="-mx-5 overflow-x-auto px-5">
-      <table className="w-full text-sm">
+      <table className="stack-on-phone w-full text-sm">
         <thead><tr>{columns.map((c, i) => <th key={i} scope="col" className={cx('border-b border-line px-2 pb-2 text-left font-semibold text-muted first:pl-0 last:pr-0', c.right && 'text-right')}>{c.head}</th>)}</tr></thead>
         <tbody>
           {rows.map((r, n) => (
             <tr key={r.id ?? n} className="border-b border-line last:border-0">
-              {columns.map((c, i) => <td key={i} className={cx('px-2 py-3 align-top first:pl-0 last:pr-0', c.right && 'whitespace-nowrap text-right tabular-nums')}>{c.cell(r)}</td>)}
+              {columns.map((c, i) => <td key={i} data-head={c.head} className={cx('px-2 py-3 align-top first:pl-0 last:pr-0', c.right && 'whitespace-nowrap text-right tabular-nums')}><div>{c.cell(r)}</div></td>)}
             </tr>
           ))}
         </tbody>
@@ -122,7 +122,7 @@ export function ToastArea({ children }: { children: ReactNode }) {
   return (
     <Toast value={setText}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-50 md:bottom-6 flex justify-center px-4">
         {text && <div key={text} className="pop rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-page">{text}</div>}
       </div>
     </Toast>

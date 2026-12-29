@@ -39,8 +39,8 @@ export function CashDesk() {
       ) : (
         <>
           <Card>
-            <div className="flex items-center justify-between gap-6">
-              <div className="flex gap-12">
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+              <div className="flex flex-wrap gap-x-12 gap-y-3">
                 <div><div className="text-sm text-muted">{t('Cash that should be in the drawer')}</div><div className="text-3xl font-semibold tabular-nums">{money(open.expected)}</div></div>
                 <div><div className="text-sm text-muted">{t('Opened with')}</div><div className="mt-1 text-xl tabular-nums">{money(open.opening_cash)}</div></div>
               </div>

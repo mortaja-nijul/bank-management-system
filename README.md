@@ -4,7 +4,7 @@
 
 A bank management system built around real problems reported in Bangladeshi banks. Every person, account and taka in it is made up.
 
-**Status:** the backend and the computer screens work. Phone screens, the live website and more tests come next.
+**Status:** accounts, transfers, cash, loans, complaints and credit cards work on computers and phones. Debit cards, savings plans, bill payments and cheques come next.
 
 **Tech:** React, TypeScript, Tailwind CSS, Node.js, Express, PostgreSQL, Vitest
 
@@ -46,6 +46,10 @@ npm run dev:web    # the web pages, in a second terminal
 ```
 
 Open http://localhost:5173 and click one of the demo roles.
+
+## The live demo
+
+The live demo has no server. `npm run build:preview` puts the real backend code and a real PostgreSQL ([PGlite](https://pglite.dev)) inside the page, so every visitor gets a private bank. Refreshing the page starts it again. `vercel.json` tells Vercel to build it.
 
 ## Test it
 

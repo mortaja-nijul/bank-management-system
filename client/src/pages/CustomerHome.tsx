@@ -20,10 +20,10 @@ function Spending({ accountId }: { accountId: number }) {
         const last = rows.slice(-6);
         const top = Math.max(...last.map((r) => r.money_out), 1);
         return (
-          <div className="mt-4 flex h-40 gap-3">
+          <div className="mt-4 flex h-40 gap-1.5 sm:gap-3">
             {last.map((r) => (
               <div key={r.month} className="flex min-w-0 flex-1 flex-col justify-end text-center" title={money(r.money_out)}>
-                <span className="text-xs tabular-nums text-muted">{money(r.money_out).split('.')[0]}</span>
+                <span className="text-xs tabular-nums text-muted">{money(r.money_out).split('.')[0].replace('\u00a0', ' ')}</span>
                 <span className="mt-1 rounded-t-lg bg-main" style={{ height: `${(r.money_out / top) * 65}%` }} />
                 <span className="mt-1 text-xs text-muted">{month(r.month)}</span>
               </div>

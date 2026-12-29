@@ -37,3 +37,14 @@
 .pop:nth-child(3) { animation-delay: 0.12s; }
 .pop:nth-child(4) { animation-delay: 0.18s; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* On a phone each table row becomes a small list, so no amount is hidden at the side. */
+@media (width < 40rem) {
+  .stack-on-phone thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stack-on-phone :is(tbody, tr) { display: block; }
+  .stack-on-phone tr { padding-block: 0.75rem; }
+  .stack-on-phone td { display: flex; justify-content: space-between; gap: 1rem; padding: 0.2rem 0; text-align: right; white-space: normal; }
+  .stack-on-phone td::before { content: attr(data-head); color: var(--muted); text-align: left; flex-shrink: 0; }
+  .stack-on-phone td > div { min-width: 0; overflow-wrap: anywhere; }
+  .stack-on-phone td:has(> div:empty) { display: none; }
+}

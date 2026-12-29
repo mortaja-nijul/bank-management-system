@@ -104,29 +104,31 @@ function Shell({ user }: { user: User }) {
   async function logOut() { toast(''); try { await api.post('/auth/logout'); } finally { go('/'); session.ended(); } }
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="sticky top-0 flex h-screen w-28 shrink-0 flex-col items-center gap-1 border-r border-line bg-card px-2 py-4">
-        <span className="mb-4"><Mark size={46} /></span>
-        <nav aria-label={t('Main menu')} className="flex w-full flex-col gap-1">
+    <div className="min-h-screen md:flex">
+      {/* A side menu on a computer or tablet, and a bar at the bottom on a phone. */}
+      <aside className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] md:sticky md:top-0 md:flex md:h-screen md:w-28 md:shrink-0 md:flex-col md:items-center md:gap-1 md:overflow-y-auto md:border-r md:border-t-0 md:px-2 md:py-4">
+        <span className="mb-4 hidden md:block"><Mark size={46} /></span>
+        <nav aria-label={t('Main menu')} className="flex w-full gap-1 overflow-x-auto p-1.5 md:flex-col md:p-0">
           {menu.map(({ path, label, icon: Icon }) => (
-            <NavLink key={path} to={path} end className={({ isActive }) => `flex flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center text-xs font-semibold leading-tight transition ${isActive ? 'bg-main text-on-main' : 'text-muted hover:bg-tint hover:text-main-text'}`}>
+            <NavLink key={path} to={path} end className={({ isActive }) => `flex min-w-14 flex-1 flex-col items-center gap-1 rounded-2xl px-1 py-2 md:min-w-0 md:flex-none md:py-2.5 text-center text-[11px] font-semibold leading-tight transition md:text-xs ${isActive ? 'bg-main text-on-main' : 'text-muted hover:bg-tint hover:text-main-text'}`}>
               <Icon size={21} aria-hidden />{t(label)}
             </NavLink>
           ))}
         </nav>
       </aside>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1 border-b border-line bg-card px-6 py-2.5">
-          <div className="mr-auto">
-            <span className="font-semibold">{t('Bank of North Bengal')}</span>
-            <span className="ml-3 hidden text-sm text-muted xl:inline">{t('Student project. Not a real bank.')}</span>
+      <div className="min-w-0 flex-1 pb-24 md:pb-0">
+        <div className="flex items-center gap-1 border-b border-line bg-card px-3 py-2.5 md:px-6">
+          <span className="mr-2 shrink-0 md:hidden"><Mark size={36} /></span>
+          <div className="mr-auto min-w-0 leading-tight xl:leading-relaxed">
+            <span className="hidden font-semibold md:inline">{t('Bank of North Bengal')}</span>
+            <span className="block text-xs text-muted xl:ml-3 xl:inline xl:text-sm">{t('Student project. Not a real bank.')}</span>
           </div>
           <LookSwitches />
           <NavLink to="/alerts" onClick={() => setTimeout(alerts.reload, 600)} className={roundButton} aria-label={t('Alerts, {n} new', { n: digits(unread) })}>
             <Bell size={19} aria-hidden />
             {unread > 0 && <span className="absolute right-0.5 top-0.5 grid min-w-[18px] place-items-center rounded-full bg-[#b3261e] px-1 text-[11px] font-semibold leading-[18px] text-white">{digits(unread)}</span>}
           </NavLink>
-          <div className="mx-3 text-right leading-tight"><div className="text-sm font-semibold">{user.full_name}</div><div className="text-xs text-muted">{status(user.role)}</div></div>
+          <div className="mx-3 hidden text-right leading-tight sm:block"><div className="text-sm font-semibold">{user.full_name}</div><div className="text-xs text-muted">{status(user.role)}</div></div>
           <button type="button" onClick={logOut} className={roundButton} aria-label={t('Log out')}><LogOut size={19} aria-hidden /></button>
         </div>
         <main className="mx-auto max-w-6xl p-4 lg:p-6">
