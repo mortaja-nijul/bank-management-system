@@ -3,7 +3,7 @@ import { AppError, conflict } from '../errors';
 
 export type Account = { id: number; account_number: string; user_id: number | null; type: string; status: string; balance: number };
 type Posting = {
-  kind: 'deposit' | 'withdrawal' | 'transfer' | 'loan_disbursement' | 'loan_repayment';
+  kind: 'deposit' | 'withdrawal' | 'transfer' | 'loan_disbursement' | 'loan_repayment' | 'card_purchase' | 'card_cash' | 'card_payment' | 'card_charge' | 'card_refund';
   fromId: number; toId: number; amount: number; note?: string; performedBy: number; key: string;
 };
 
@@ -18,7 +18,7 @@ export async function lockAccounts(db: Db, ids: number[]): Promise<Map<number, A
   return new Map(found.rows.map((a) => [a.id, a]));
 }
 
-export async function bankAccount(db: Db, name: 'CASH' | 'LOANS'): Promise<number> {
+export async function bankAccount(db: Db, name: 'CASH' | 'LOANS' | 'CARDS' | 'MERCHANTS' | 'CARD_INCOME'): Promise<number> {
   return (await db.query('SELECT id FROM accounts WHERE account_number = $1', [name])).rows[0].id;
 }
 
@@ -64,8 +64,13 @@ export async function checkLedger(db: Db) {
   const wrongTransactions = await db.query(
     `SELECT t.id FROM transactions t LEFT JOIN ledger_entries e ON e.transaction_id = t.id
      GROUP BY t.id HAVING count(e.id) <> 2 OR sum(e.amount) <> 0 OR max(e.amount) <> t.amount`);
+  // What card holders owe must match both the card history and the bank's CARDS book.
+  const cards = (await db.query(
+    `SELECT (SELECT coalesce(sum(balance), 0)::bigint FROM cards) AS owed, (SELECT coalesce(sum(amount), 0)::bigint FROM card_entries) AS history,
+            (SELECT coalesce(-sum(e.amount), 0)::bigint FROM ledger_entries e JOIN accounts a ON a.id = e.account_id WHERE a.account_number = 'CARDS') AS book`)).rows[0];
+  const cardsMatch = cards.owed === cards.history && cards.owed === cards.book;
   return {
-    ok: total.rows[0].total === 0 && !wrongBalances.rowCount && !wrongTransactions.rowCount,
+    ok: total.rows[0].total === 0 && !wrongBalances.rowCount && !wrongTransactions.rowCount && cardsMatch, cardsMatch, cardsOwed: cards.owed,
     total: total.rows[0].total, wrongBalances: wrongBalances.rows, wrongTransactions: wrongTransactions.rows,
   };
 }

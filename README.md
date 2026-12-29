@@ -1,6 +1,8 @@
-# Bank Management System
+# Bank of North Bengal
 
-A role-based banking system built around real problems reported in Bangladeshi banks. Every person, account and taka in it is made up.
+**উত্তরের আস্থা · The trust of the north.**
+
+A bank management system built around real problems reported in Bangladeshi banks. Every person, account and taka in it is made up.
 
 **Status:** the backend and the computer screens work. Phone screens, the live website and more tests come next.
 
@@ -12,16 +14,23 @@ A role-based banking system built around real problems reported in Bangladeshi b
 
 | Role | Can do | Cannot do |
 |---|---|---|
-| Customer | Own accounts, transfers, loans, complaints, emergency lock | See anyone else's data |
+| Customer | Own accounts, transfers, credit card, loans, complaints, emergency lock | See anyone else's data |
 | Teller | Cash deposits and withdrawals from a counted drawer | Approve large cash |
-| Manager | Approve accounts, large cash and loans; see late complaints | Handle cash |
+| Manager | Approve accounts, large cash, loans and large card limits; see late complaints | Handle cash |
 | Loan officer | Check loan applications | Pay a loan out |
+| Card officer | Check card applications and wrong charges | Approve a limit above Tk 2 lakh |
 | Support | Answer complaints | See any balance |
 | Risk officer | Check suspicious transfers, unlock customers, pause one service | Start a transfer |
 | Auditor | Read everything important, check the ledger | Change anything |
 | Admin | Manage staff logins | See or move money |
 
 The rules are in one file: [`server/permissions.ts`](server/permissions.ts).
+
+## Credit cards
+
+The card rules follow Bangladesh Bank's [Guidelines on Credit Card Operations of Banks (March 2026)](https://bangladeshtradeportal.gov.bd/kcfinder/upload/files/Legal_1774420785.pdf): who can get a card, the highest limit, at least 14 days to pay, interest only on the unpaid part, one late fee that never grows, cash up to half of the limit, and an answer to a wrong charge within 30 days. Prices such as the interest rate and the late fee are this project's own.
+
+In demo mode the card officer can move the bank's date forward, so a month of bills takes one click.
 
 ## Run it
 
@@ -45,7 +54,7 @@ docker compose exec db createdb -U bank bank_test
 npm test
 ```
 
-48 tests cover every role against every protected address, money limits, double clicks, transfers at the same moment, stolen passwords and dishonest staff. After each money test, the whole ledger is checked again.
+80 tests cover every role against every protected address, money limits, double clicks, transfers at the same moment, stolen passwords dishonest staff, card bills, interest and late fees. After each money test, the whole ledger is checked again.
 
 ## Read more
 
@@ -54,4 +63,4 @@ npm test
 
 ## Limits of this version
 
-One branch, one currency, and transfers only inside this bank. It does not send SMS or email, and it does not check national IDs. It is a learning project, not software for a real bank.
+One branch, one currency, and transfers only inside this bank. Card shops are pretend, and only the last 4 digits of a card are ever made or kept. It does not send SMS or email, and it does not check national IDs. It is a learning project, not software for a real bank.

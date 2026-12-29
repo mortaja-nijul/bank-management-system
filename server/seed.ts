@@ -8,7 +8,7 @@ if (!config.demoMode) throw new Error('Demo data is only for DEMO_MODE=true.');
 const { DEMO_PASSWORD, DEMO_PIN } = process.env;
 if (!DEMO_PASSWORD || !DEMO_PIN) throw new Error('Set DEMO_PASSWORD and DEMO_PIN in .env.');
 await migrate();
-if ((await pool.query('SELECT 1 FROM users LIMIT 1')).rowCount) {
+if ((await pool.query(`SELECT 1 FROM users WHERE role <> 'system' LIMIT 1`)).rowCount) {
   console.log('The database already has users. Nothing was changed.');
 } else {
   await fillDemoData(DEMO_PASSWORD, DEMO_PIN);

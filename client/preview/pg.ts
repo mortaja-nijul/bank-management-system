@@ -6,7 +6,7 @@ let queue: Promise<unknown> = Promise.resolve();
 
 async function run(sql: string, values: unknown[] = []) {
   if (!values.length && sql.includes(';')) { await engine.db!.exec(sql); return { rows: [], rowCount: 0 }; }
-  const result = await engine.db!.query<any>(sql, values, { parsers: { 20: Number, 1700: Number } });
+  const result = await engine.db!.query<any>(sql, values, { parsers: { 20: Number, 1700: Number, 1082: (day: string) => day } });
   return { rows: result.rows, rowCount: result.fields.length ? result.rows.length : result.affectedRows ?? 0 };
 }
 /** There is one connection, so everyone waits for their turn. */
@@ -22,4 +22,4 @@ class Pool {
   async connect() { const release = await turn(); return { query: run, release }; }
   async end() {}
 }
-export default { Pool, types: { setTypeParser() {}, builtins: { INT8: 20, NUMERIC: 1700 } } };
+export default { Pool, types: { setTypeParser() {}, builtins: { INT8: 20, NUMERIC: 1700, DATE: 1082 } } };

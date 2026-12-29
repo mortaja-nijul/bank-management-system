@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, useLoad } from '../api';
 import { useText } from '../text';
 import { Badge, Button, Card, Loaded, Page, ReasonDialog, Table, useAction } from '../ui';
+import { productName, type CardApplication } from './CardOffice';
 import type { StaffAccount, StaffLoan } from './StaffShared';
 
 type Cash = { id: number; kind: string; amount: number; note: string; created_at: string; account_number: string; teller: string };
@@ -11,6 +12,7 @@ export function Approvals() {
   const accounts = useLoad<StaffAccount[]>('/staff/accounts?status=pending');
   const cash = useLoad<Cash[]>('/staff/cash/pending');
   const loans = useLoad<StaffLoan[]>('/staff/loans');
+  const cards = useLoad<CardApplication[]>('/staff/cards/applications');
   const action = useAction();
   const [asking, setAsking] = useState<{ account: StaffAccount; status: 'active' | 'closed' } | null>(null);
   const decide = (path: string, approve: boolean, reload: () => void) => action.run(async () => { await api.post(path, { approve }); reload(); }, approve ? t('Approved.') : t('Rejected.'));
@@ -34,6 +36,15 @@ export function Approvals() {
           { head: t('Officer’s note'), cell: (r) => r.officer_note },
           { head: t('Amount'), right: true, cell: (r) => <><span className="font-semibold">{money(r.principal)}</span><span className="block text-muted">{t('{n} months', { n: digits(r.months) })}</span></> },
           { head: '', right: true, cell: (r) => buttons(() => decide(`/staff/loans/${r.id}/decision`, true, loans.reload), () => decide(`/staff/loans/${r.id}/decision`, false, loans.reload)) },
+        ]} />}</Loaded>
+      </Card>
+      <Card>
+        <h2 className="mb-3">{t('Large card limits')}</h2>
+        <Loaded from={{ ...cards, data: cards.data?.filter((c) => c.status === 'recommended') }} empty={t('Nothing is waiting.')}>{(rows) => <Table rows={rows} columns={[
+          { head: t('Customer'), cell: (r) => <><span className="font-semibold">{r.customer}</span><span className="block text-muted">{productName(r.product)}</span></> },
+          { head: t('Officer’s note'), cell: (r) => r.officer_note },
+          { head: t('Limit'), right: true, cell: (r) => <><span className="font-semibold">{money(r.approved_limit ?? 0)}</span><span className="block text-muted">{t('Income they told us')}: {money(r.monthly_income)}</span><span className="block text-muted">{t('Average money in, each month')}: {money(r.average_monthly_income)}</span></> },
+          { head: '', right: true, cell: (r) => buttons(() => decide(`/staff/cards/applications/${r.id}/decision`, true, cards.reload), () => decide(`/staff/cards/applications/${r.id}/decision`, false, cards.reload)) },
         ]} />}</Loaded>
       </Card>
       <Card>

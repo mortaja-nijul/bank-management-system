@@ -1,8 +1,11 @@
-import { AlertTriangle, ArrowRightLeft, Banknote, Bell, ClipboardList, FileSearch, Gauge, HandCoins, House, Languages, LifeBuoy, LogOut, Moon, PauseCircle, Scale, Search, ShieldAlert, ShieldCheck, Sun, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Banknote, Bell, ClipboardList, CreditCard, FileSearch, Gauge, HandCoins, House, Languages, LifeBuoy, LogOut, Moon, PauseCircle, ReceiptText, Scale, Search, ShieldAlert, ShieldCheck, Sun, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import { api, session, useLoad } from './api';
+import { Mark } from './Mark';
 import { Alerts } from './pages/Alerts';
+import { AllCards, CardApplications, CardDisputes } from './pages/CardOffice';
+import { Cards } from './pages/Cards';
 import { Complaints } from './pages/Complaints';
 import { AccountPage, Home } from './pages/CustomerHome';
 import { CustomerLoans } from './pages/CustomerLoans';
@@ -25,6 +28,7 @@ const menus: Record<string, Item[]> = {
   customer: [
     { path: '/', label: 'Home', icon: House, page: <Home /> },
     { path: '/transfer', label: 'Send money', icon: ArrowRightLeft, page: <Transfer /> },
+    { path: '/cards', label: 'Cards', icon: CreditCard, page: <Cards /> },
     { path: '/loans', label: 'Loans', icon: HandCoins, page: <CustomerLoans /> },
     { path: '/complaints', label: 'Complaints', icon: LifeBuoy, page: <Complaints /> },
     { path: '/security', label: 'Security', icon: ShieldCheck, page: <Security /> },
@@ -37,8 +41,14 @@ const menus: Record<string, Item[]> = {
     { path: '/', label: 'Overview', icon: Gauge, page: <Overview /> },
     { path: '/approvals', label: 'Approvals', icon: ClipboardList, page: <Approvals /> },
     { path: '/accounts', label: 'Accounts', icon: Wallet, page: <AccountList /> },
+    { path: '/cards', label: 'All cards', icon: CreditCard, page: <AllCards /> },
     { path: '/drawers', label: 'Cash drawers', icon: Banknote, page: <Drawers /> },
     { path: '/complaints', label: 'Late complaints', icon: AlertTriangle, page: <Complaints /> },
+  ],
+  card_officer: [
+    { path: '/', label: 'Applications', icon: ClipboardList, page: <CardApplications /> },
+    { path: '/disputes', label: 'Wrong charges', icon: ReceiptText, page: <CardDisputes /> },
+    { path: '/cards', label: 'All cards', icon: CreditCard, page: <AllCards /> },
   ],
   loan_officer: [{ path: '/', label: 'Applications', icon: HandCoins, page: <StaffLoans /> }],
   support: [
@@ -56,6 +66,7 @@ const menus: Record<string, Item[]> = {
     { path: '/audit', label: 'Audit log', icon: FileSearch, page: <AuditLog /> },
     { path: '/accounts', label: 'Accounts', icon: Wallet, page: <AccountList /> },
     { path: '/loans', label: 'Loans', icon: HandCoins, page: <StaffLoans /> },
+    { path: '/cards', label: 'All cards', icon: CreditCard, page: <AllCards /> },
     { path: '/reports', label: 'Reports', icon: Gauge, page: <Overview /> },
   ],
   admin: [
@@ -66,14 +77,6 @@ const menus: Record<string, Item[]> = {
 
 const Me = createContext<{ user: User; refresh: () => Promise<void> }>(null!);
 export const useMe = () => useContext(Me);
-
-/** Three river lines in a circle: the Teesta, Mahananda and Karatoya. */
-export const Mark = ({ size = 36 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden>
-    <circle cx="20" cy="20" r="20" fill="currentColor" />
-    <path d="M7 14c5-4 8 4 13 0s8 4 13 0M5.5 21c5-4 9 4 14.500 0s9.500 4 14.500 0M8 28c5-4 8 4 12 0s8 4 12 0" fill="none" stroke="var(--mark-line, #1d4fa8)" strokeWidth="2.600" strokeLinecap="round" />
-  </svg>
-);
 
 const roundButton = 'relative grid size-10 place-items-center rounded-xl text-muted hover:bg-tint hover:text-main-text';
 export function LookSwitches() {
@@ -103,7 +106,7 @@ function Shell({ user }: { user: User }) {
   return (
     <div className="flex min-h-screen">
       <aside className="sticky top-0 flex h-screen w-28 shrink-0 flex-col items-center gap-1 border-r border-line bg-card px-2 py-4">
-        <span className="mb-4 text-main [--mark-line:#fff]"><Mark size={42} /></span>
+        <span className="mb-4"><Mark size={46} /></span>
         <nav aria-label={t('Main menu')} className="flex w-full flex-col gap-1">
           {menu.map(({ path, label, icon: Icon }) => (
             <NavLink key={path} to={path} end className={({ isActive }) => `flex flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center text-xs font-semibold leading-tight transition ${isActive ? 'bg-main text-on-main' : 'text-muted hover:bg-tint hover:text-main-text'}`}>
@@ -116,7 +119,7 @@ function Shell({ user }: { user: User }) {
         <div className="flex items-center gap-1 border-b border-line bg-card px-6 py-2.5">
           <div className="mr-auto">
             <span className="font-semibold">{t('Bank of North Bengal')}</span>
-            <span className="ml-3 hidden text-sm text-muted xl:inline">{t('Demo. All money is made up.')}</span>
+            <span className="ml-3 hidden text-sm text-muted xl:inline">{t('Student project. Not a real bank.')}</span>
           </div>
           <LookSwitches />
           <NavLink to="/alerts" onClick={() => setTimeout(alerts.reload, 600)} className={roundButton} aria-label={t('Alerts, {n} new', { n: digits(unread) })}>

@@ -50,6 +50,7 @@ export function handleErrors(error: unknown, _req: Request, res: Response, _next
     const fields = Object.fromEntries(error.issues.map((i) => [i.path.join('.'), i.message]));
     return void res.status(400).json({ error: error.issues[0].message, fields });
   }
+  if ((error as { code?: string }).code === '23505') return void res.status(409).json({ error: 'This was already done.' });
   const status = (error as { status?: number }).status;
   if (status && status >= 400 && status < 500) return void res.status(status).json({ error: 'The request could not be read.' });
   console.error(error);

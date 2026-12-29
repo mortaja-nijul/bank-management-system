@@ -31,6 +31,14 @@ export const rules = {
   loanMin: 5_000_00,
   loanMax: 1_000_000_00,
   loanAnnualRate: 9,               // flat rate, percent
+  cardOfficerLimit: 200_000_00,    // a higher card limit also needs the manager
+  cardUnsecuredCap: 2_000_000_00,  // central bank: Tk 20 lakh without security, all cards together
+  cardDebtShare: 50,               // monthly debt may use up to this percent of income
+  cardIncomeMultiple: 3,           // limit up to this many months of income
+  cardMinimumPercent: 5,
+  cardMinimumDue: 500_00,
+  cardLateFee: 500_00,
+  cardDueDays: 15,                 // central bank: at least 14 days between the bill and any interest
   pinTries: 3,
   loginTries: 5,
   lockMinutes: 15,

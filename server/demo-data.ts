@@ -1,6 +1,9 @@
 import { inTransaction, pool } from './db';
 import type { User } from './middleware';
 import type { Role } from './permissions';
+import { today } from './services/calendar';
+import { runCardDay } from './services/card-bills';
+import { applyForCard, buy, changeCard, openDispute, reviewCard } from './services/cards';
 import { handleCash } from './services/cash';
 import { bankAccount, post } from './services/ledger';
 import { applyForLoan, reviewLoan } from './services/loans';
@@ -13,7 +16,7 @@ const randomUUID = () => crypto.randomUUID();
 export async function fillDemoData(DEMO_PASSWORD: string, DEMO_PIN: string) {
   const people: [string, string, Role][] = [
     ['Ayesha Rahman', 'customer', 'customer'], ['Tanvir Hasan', 'customer2', 'customer'], ['Rafiq Islam', 'teller', 'teller'],
-    ['Nusrat Jahan', 'manager', 'manager'], ['Imran Kabir', 'loan', 'loan_officer'], ['Sadia Akter', 'support', 'support'],
+    ['Nusrat Jahan', 'manager', 'manager'], ['Imran Kabir', 'loan', 'loan_officer'], ['Lubna Haque', 'cards', 'card_officer'], ['Sadia Akter', 'support', 'support'],
     ['Farhan Ahmed', 'risk', 'risk_officer'], ['Mahmuda Begum', 'auditor', 'auditor'], ['Shakil Chowdhury', 'admin', 'admin'],
   ];
   const password = await hash(DEMO_PASSWORD);
@@ -80,6 +83,24 @@ export async function fillDemoData(DEMO_PASSWORD: string, DEMO_PIN: string) {
   await applyForLoan(as('customer2'), { accountId: account.customer2, amount: 80_000_00, months: 12, purpose: 'New fridge for the shop' });
   const loan = await applyForLoan(as('rokeya'), { accountId: account.rokeya, amount: 60_000_00, months: 18, purpose: 'Sewing machines' });
   await reviewLoan(as('loan'), loan.id, true, 'Regular salary for 2 years. Papers are complete.');
+
+  // Ayesha's credit card: one bill to pay, some new shopping and one charge she does not know.
+  const cardForm = { hasEtin: true, work: 'salaried', monthlyDebt: 0 } as const;
+  const first = await applyForCard(as('customer'), { ...cardForm, product: 'teesta', birthDate: '1996-04-14', monthlyIncome: 42_000_00, accountId: account.customer, limit: 80_000_00 });
+  await reviewCard(as('cards'), first.id, true, 80_000_00, 'Salary comes to this account every month.');
+  const card: number = (await pool.query('SELECT id FROM cards WHERE user_id = $1', [id.customer])).rows[0].id;
+  await changeCard(as('customer'), card, 'activate');
+  for (const [shop, amount] of [['Naogaon Super Shop', 6_450_00], ['Dinajpur Book Centre', 1_280_00], ['Rajshahi Silk House', 8_900_00]] as const) await buy(as('customer'), card, shop, amount, randomUUID());
+  await pool.query('UPDATE cards SET next_bill_day = $2 WHERE id = $1', [card, await today(pool)]);
+  await inTransaction(async (db) => runCardDay(db, await today(db)));
+  await buy(as('customer'), card, 'Rangpur Shataranji Shop', 12_000_00, randomUUID());
+  const unknown = await buy(as('customer'), card, 'Unknown Online Shop', 2_350_00, randomUUID());
+  await openDispute(as('customer'), card, unknown.id, 'I never bought anything from this shop.');
+  // Two applications: a small one for the card officer and a large one for the manager.
+  await applyForCard(as('customer2'), { ...cardForm, work: 'business', product: 'teesta', birthDate: '1991-11-02', monthlyIncome: 35_000_00, accountId: account.customer2, limit: 60_000_00 });
+  const large = await applyForCard(as('rokeya'), { ...cardForm, product: 'barendra', birthDate: '1988-07-21', monthlyIncome: 120_000_00, accountId: account.rokeya, limit: 300_000_00 });
+  await reviewCard(as('cards'), large.id, true, 300_000_00, 'Salary certificate and tax papers checked.');
+
   const complain = async (login: string, category: string, subject: string, message: string, dueInHours: number) => {
     const complaint = (await pool.query(
       `INSERT INTO complaints (user_id, category, subject, due_at, created_at) VALUES ($1, $2, $3, now() + make_interval(hours => $4), now() - interval '30 hours') RETURNING id`,

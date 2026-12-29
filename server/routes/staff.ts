@@ -103,7 +103,7 @@ staff.get('/reports/summary', allow('report:view'), async (_req, res) => {
                 FROM transactions WHERE created_at > now() - interval '14 days' GROUP BY 1, 2 ORDER BY 1`),
     pool.query(`SELECT status, count(*)::int AS count, coalesce(sum(outstanding) FILTER (WHERE status = 'active'), 0)::bigint AS outstanding FROM loans GROUP BY status`),
     pool.query(`SELECT (SELECT count(*)::int FROM accounts WHERE status = 'pending') AS accounts, (SELECT count(*)::int FROM cash_requests WHERE status = 'pending') AS cash,
-                (SELECT count(*)::int FROM loans WHERE status = 'recommended') AS loans, (SELECT count(*)::int FROM transfers WHERE status = 'under_review') AS transfers,
+                (SELECT count(*)::int FROM loans WHERE status = 'recommended') AS loans, (SELECT count(*)::int FROM card_applications WHERE status = 'recommended') AS cards, (SELECT count(*)::int FROM transfers WHERE status = 'under_review') AS transfers,
                 (SELECT count(*)::int FROM complaints WHERE status <> 'resolved' AND due_at < now()) AS late_complaints,
                 (SELECT count(*)::int FROM cash_drawers WHERE counted <> expected AND reviewed_by IS NULL) AS drawer_differences`),
   ]);
@@ -179,7 +179,7 @@ staff.get('/ledger/check', allow('ledger:check'), async (_req, res) => res.json(
 // ---- Admin: staff logins only ----
 const staffRole = z.enum(roles).exclude(['customer']);
 staff.get('/users', allow('user:manage'), async (_req, res) => {
-  res.json((await pool.query('SELECT id, full_name, email, role, is_active, is_demo, created_at FROM users ORDER BY role, id LIMIT 500')).rows);
+  res.json((await pool.query(`SELECT id, full_name, email, role, is_active, is_demo, created_at FROM users WHERE role <> 'system' ORDER BY role, id LIMIT 500`)).rows);
 });
 staff.post('/users', allow('user:manage'), async (req, res) => {
   const body = z.object({ fullName: v.fullName, email: v.email, password: v.newPassword, role: staffRole }).parse(req.body);
