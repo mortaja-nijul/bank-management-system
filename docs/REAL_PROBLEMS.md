@@ -1,0 +1,22 @@
+# Real problems and how this project handles them
+
+These came from news reports about banks in Bangladesh. This demo shows one way to reduce each problem. It does not claim that any bank lacks these protections.
+
+| Problem | What this project does | Where |
+|---|---|---|
+| Criminals control a customer's phone and send many transfers quickly [1] | Separate PIN. Large amounts to a new recipient, or many quick transfers, wait for a risk officer | `services/transfers.ts` |
+| The customer notices too late | An alert for every transaction, and one button that locks all outgoing money | `routes/customer.ts` |
+| Whole digital services closed during the December 2026 attacks [2] | One service can be paused with a clear message while the rest keeps working | `services` table |
+| Staff took cash without depositing it [3] | Instant alert to the customer, and the drawer is counted against the system | `services/cash.ts` |
+| Loans taken through fake accounts by bank staff [4] | The customer applies, an officer checks, a different manager approves, and money goes only to the applicant's account | `services/loans.ts` |
+| Complaints not settled in time [5] | Tracking number, a deadline, and late complaints go to the manager automatically | `routes/complaints.ts` |
+| Money leaves the sender but does not reach the other account [6] | Both sides are saved together or not at all, and each transfer has one clear status | `services/ledger.ts` |
+
+## Sources
+
+1. Bonik Barta, "Digital fraudsters take control of phones to steal bank deposits": https://en.bonikbarta.com/business/xw7UoGRcfo2m3zqk
+2. Dhaka Tribune, December 2026: https://www.dhakatribune.com/business/428203/over-two-dozen-banks-suspend-or-limit-digital
+3. Prothom Alo, an allegation under investigation when reported: https://en.prothomalo.com/bangladesh/crime-and-law/agrani-bank-officials-misappropriate-tk-15m-of-40-customers
+4. The Business Standard, an allegation in a court case: https://www.tbsnews.net/bangladesh/biggest-crimes-country-being-committed-banking-sector-hc-465294
+5. The Business Standard: https://www.tbsnews.net/economy/banking/complaints-against-banks-surge-while-settlements-dwindle-777466
+6. The Business Standard: https://www.tbsnews.net/node/410194
