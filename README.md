@@ -1,19 +1,64 @@
+<div align="center">
+
 # Bank of North Bengal
 
 **উত্তরের আস্থা · The trust of the north.**
 
-A bank management system built around real problems reported in Bangladeshi banks. Every person, account and taka in it is made up.
+A full bank management system built around real problems reported in Bangladeshi banks. Nine roles, each with its own work and its own limits. Every person, account and taka in it is made up.
 
-**Status:** finished, on computers and phones.
+<a href="https://bank-of-north-bengal.vercel.app"><img src="https://img.shields.io/badge/Live%20site-Vercel-1D4FA8?style=for-the-badge&logo=vercel&logoColor=white" alt="Live site"></a>
+<a href="https://bank-of-north-bengal.mortaja.workers.dev"><img src="https://img.shields.io/badge/Live%20site-Cloudflare-C9651A?style=for-the-badge&logo=cloudflare&logoColor=white" alt="Live site on Cloudflare"></a>
+<a href="https://nijul.vercel.app"><img src="https://img.shields.io/badge/Portfolio-16181B?style=for-the-badge&logo=vercel&logoColor=white" alt="Portfolio"></a>
 
-- **Everyday banking:** accounts in four branches, transfers, cash, cheques, bills, recharge, wallets, other banks, Bangla QR and payments on a date
-- **Cards and savings:** credit cards, debit cards, monthly savings (DPS) and fixed deposits (FDR)
-- **Loans:** a schedule for every month, automatic payments and a credit history
-- **Safety:** customer papers with a nominee, two-step login, an emergency lock and a complaint deadline
+<img src="https://img.shields.io/badge/React-19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React 19">
+<img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript">
+<img src="https://img.shields.io/badge/Tailwind%20CSS-4-0E7490?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
+<img src="https://img.shields.io/badge/Node.js-Express%205-2F6B2F?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js and Express 5">
+<img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL 16">
+<img src="https://img.shields.io/badge/Vitest-149%20tests-4D7C0F?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest">
 
-**Tech:** React, TypeScript, Tailwind CSS, Node.js, Express, PostgreSQL, Vitest
+[![Tests](https://github.com/mortaja-nijul/bank-management-system/actions/workflows/tests.yml/badge.svg)](https://github.com/mortaja-nijul/bank-management-system/actions/workflows/tests.yml)
 
-**Also:** English and Bangla, light and dark colours
+</div>
+
+---
+
+<p align="center"><img src="docs/pictures/home.png" width="100%" alt="Customer home page: balance, money out each month and latest activity"></p>
+
+| The manager approves | Savings in Bangla, dark colours |
+|---|---|
+| ![Approvals page with large cash, a loan and a card limit waiting](docs/pictures/approvals.png) | ![Savings page in Bangla with dark colours](docs/pictures/bangla.png) |
+
+<p align="center">
+  <img src="docs/pictures/cards.png" width="68%" alt="Cards page with a debit card, its switches and a credit card bill">
+  <img src="docs/pictures/phone.png" width="22%" alt="Customer home page on a phone">
+</p>
+
+## Try it
+
+Open the [live site](https://bank-of-north-bengal.vercel.app) and press one of the roles. No account is needed. You get your own private bank, and refreshing the page starts it again.
+
+A good first tour:
+
+1. **Ayesha** (customer): send money, or tell the bank about a cheque.
+2. **Rafiq** (teller): pay demo cheque `1000001`. Change the amount and it is refused.
+3. **Nusrat** (manager): check a customer's papers, then approve the account.
+4. **Lubna** (card officer): move the bank 31 days forward and see the bills and instalments.
+5. **Mahmuda** (auditor): check that the books are still correct.
+
+## Features
+
+| | |
+|---|---|
+| **Accounts and transfers** | Four branches, saved recipients, PDF statements and one alert for every transaction |
+| **Cash and cheques** | The teller's drawer is counted against the system. A cheque that was changed is refused |
+| **Bills and payments** | Bills, recharge, wallets, other banks, Bangla QR and payments on a date |
+| **Cards** | Credit cards with a monthly bill, instalments, points and wrong-charge reports. Debit cards with on and off switches |
+| **Savings** | Monthly savings (DPS), fixed deposits (FDR), interest and tax |
+| **Loans** | Two people must approve. Monthly payments are taken automatically, and there is a credit history |
+| **Safety** | Transaction PIN, two-step login, emergency lock, limits, and a risk officer who checks unusual payments |
+| **Complaints** | A tracking number and a deadline. Late ones go to the manager by themselves |
+| **Look** | English and Bangla, light and dark colours, computer and phone |
 
 ## Roles
 
@@ -30,6 +75,17 @@ A bank management system built around real problems reported in Bangladeshi bank
 | Admin | Manage staff logins | See or move money |
 
 The rules are in one file: [`server/permissions.ts`](server/permissions.ts).
+
+## How a transfer is made
+
+1. The app sends the amount, the PIN and one unique key for this payment.
+2. The server checks the role, the PIN, the emergency lock and the daily limit.
+3. A large amount to a new recipient stops here and waits for the risk officer.
+4. Inside one database transaction, both accounts are locked, always in the same order, and the balance is checked.
+5. A minus and a plus are written to the ledger. If anything fails, nothing is saved.
+6. Both customers get an alert. If the same key arrives again, the first result is returned and no money moves.
+
+The ledger can only grow. Nobody can edit or delete a line, not even the admin.
 
 ## Credit cards
 
@@ -55,7 +111,37 @@ Nothing here connects to a real network. Other banks, wallets, billers and shops
 - **Two-step login:** a code from an authenticator app (TOTP, [RFC 6238](https://www.rfc-editor.org/rfc/rfc6238)). Each code works once. The demo logins cannot switch it on, so create your own customer to try it.
 - **Credit history:** real banks ask the central bank's CIB. This one looks only at its own records.
 
-## Run it
+## Tech stack
+
+| Layer | Used |
+|---|---|
+| Front end | React 19, TypeScript, Tailwind CSS 4, Vite, React Router |
+| Back end | Node.js 22, Express 5, Zod for input checks |
+| Database | PostgreSQL 16 with plain SQL, locks and triggers |
+| Login | Sessions, bcrypt, PIN, codes from an authenticator app |
+| Tests | Vitest and Supertest, run by GitHub Actions on every push |
+| Hosting | Vercel and Cloudflare Workers |
+
+## Project structure
+
+```
+.
+├── server/
+│   ├── app.ts              # connects everything
+│   ├── permissions.ts      # which role may do what
+│   ├── config.ts           # limits, rates and fees
+│   ├── routes/             # one file for each area
+│   ├── services/           # the rules: ledger, transfers, cards, loans, cheques...
+│   └── migrations/         # database tables, in order
+├── client/
+│   ├── src/pages/          # one page for each kind of work
+│   ├── src/bangla.ts       # every Bangla text
+│   └── preview/            # runs the real backend inside the browser
+├── tests/                  # 149 tests
+└── docs/                   # how it works, real problems, pictures
+```
+
+## Run locally
 
 Needs Node.js 22 and Docker (or your own PostgreSQL 16).
 
@@ -77,7 +163,7 @@ Open http://localhost:5173 and click one of the demo roles.
 
 The live demo has no server. `npm run build:preview` puts the real backend code and a real PostgreSQL ([PGlite](https://pglite.dev)) inside the page, so every visitor gets a private bank. Refreshing the page starts it again. `vercel.json` holds the settings for Vercel, and `wrangler.jsonc` the ones for Cloudflare.
 
-## Test it
+## Tests
 
 ```bash
 docker compose exec db createdb -U bank bank_test
@@ -91,6 +177,12 @@ npm test
 - [Real problems and how this project handles them](docs/REAL_PROBLEMS.md)
 - [How it works, in simple words](docs/HOW_IT_WORKS.md)
 
-## Limits of this version
+## Known limits
 
 One currency. Other banks, wallets, billers and card shops are pretend, and only the last 4 digits of a card are ever made or kept. It does not send SMS or email. A manager reads the customer's papers, but nothing checks a national ID with the government. It is a learning project, not software for a real bank.
+
+## Author
+
+**Khandokar Mortaja Nijul**, Computer Science and Engineering, Daffodil International University
+
+[Portfolio](https://nijul.vercel.app) · [GitHub](https://github.com/mortaja-nijul) · [LinkedIn](https://www.linkedin.com/in/mortaja-nijul-9a5a9b1ba)
