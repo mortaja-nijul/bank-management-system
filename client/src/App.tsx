@@ -1,0 +1,150 @@
+import { AlertTriangle, ArrowRightLeft, Banknote, Bell, ClipboardList, FileSearch, Gauge, HandCoins, House, Languages, LifeBuoy, LogOut, Moon, PauseCircle, Scale, Search, ShieldAlert, ShieldCheck, Sun, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
+import { api, session, useLoad } from './api';
+import { Alerts } from './pages/Alerts';
+import { Complaints } from './pages/Complaints';
+import { AccountPage, Home } from './pages/CustomerHome';
+import { CustomerLoans } from './pages/CustomerLoans';
+import { Security } from './pages/Security';
+import { Transfer } from './pages/Transfer';
+import { Login } from './pages/Login';
+import { AccountList, AuditLog, FindAccount, LedgerCheck, Overview, StaffLoans } from './pages/StaffShared';
+import { CashDesk } from './pages/Teller';
+import { Approvals, Drawers } from './pages/Manager';
+import { HeldTransfers, LockedAndLogins, Services } from './pages/Risk';
+import { CustomerSearch, StaffLogins } from './pages/PeoplePages';
+import { useText } from './text';
+import { useToast } from './ui';
+
+export type User = { id: number; full_name: string; email: string; role: string; is_demo: boolean; digital_locked: boolean; has_pin: boolean };
+type Item = { path: string; label: string; icon: LucideIcon; page: ReactNode };
+
+/** The menu of each role. This decides what people see; the server decides what they may do. */
+const menus: Record<string, Item[]> = {
+  customer: [
+    { path: '/', label: 'Home', icon: House, page: <Home /> },
+    { path: '/transfer', label: 'Send money', icon: ArrowRightLeft, page: <Transfer /> },
+    { path: '/loans', label: 'Loans', icon: HandCoins, page: <CustomerLoans /> },
+    { path: '/complaints', label: 'Complaints', icon: LifeBuoy, page: <Complaints /> },
+    { path: '/security', label: 'Security', icon: ShieldCheck, page: <Security /> },
+  ],
+  teller: [
+    { path: '/', label: 'Cash desk', icon: Banknote, page: <CashDesk /> },
+    { path: '/find', label: 'Find account', icon: Search, page: <FindAccount /> },
+  ],
+  manager: [
+    { path: '/', label: 'Overview', icon: Gauge, page: <Overview /> },
+    { path: '/approvals', label: 'Approvals', icon: ClipboardList, page: <Approvals /> },
+    { path: '/accounts', label: 'Accounts', icon: Wallet, page: <AccountList /> },
+    { path: '/drawers', label: 'Cash drawers', icon: Banknote, page: <Drawers /> },
+    { path: '/complaints', label: 'Late complaints', icon: AlertTriangle, page: <Complaints /> },
+  ],
+  loan_officer: [{ path: '/', label: 'Applications', icon: HandCoins, page: <StaffLoans /> }],
+  support: [
+    { path: '/', label: 'Complaints', icon: LifeBuoy, page: <Complaints /> },
+    { path: '/customers', label: 'Customers', icon: Users, page: <CustomerSearch /> },
+  ],
+  risk_officer: [
+    { path: '/', label: 'Safety checks', icon: ShieldAlert, page: <HeldTransfers /> },
+    { path: '/customers', label: 'Locks and logins', icon: Users, page: <LockedAndLogins /> },
+    { path: '/services', label: 'Services', icon: PauseCircle, page: <Services /> },
+    { path: '/find', label: 'Find account', icon: Search, page: <FindAccount /> },
+  ],
+  auditor: [
+    { path: '/', label: 'Ledger check', icon: Scale, page: <LedgerCheck /> },
+    { path: '/audit', label: 'Audit log', icon: FileSearch, page: <AuditLog /> },
+    { path: '/accounts', label: 'Accounts', icon: Wallet, page: <AccountList /> },
+    { path: '/loans', label: 'Loans', icon: HandCoins, page: <StaffLoans /> },
+    { path: '/reports', label: 'Reports', icon: Gauge, page: <Overview /> },
+  ],
+  admin: [
+    { path: '/', label: 'Staff logins', icon: UserCog, page: <StaffLogins /> },
+    { path: '/audit', label: 'Audit log', icon: FileSearch, page: <AuditLog /> },
+  ],
+};
+
+const Me = createContext<{ user: User; refresh: () => Promise<void> }>(null!);
+export const useMe = () => useContext(Me);
+
+/** Three river lines in a circle: the Teesta, Mahananda and Karatoya. */
+export const Mark = ({ size = 36 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden>
+    <circle cx="20" cy="20" r="20" fill="currentColor" />
+    <path d="M7 14c5-4 8 4 13 0s8 4 13 0M5.5 21c5-4 9 4 14.500 0s9.500 4 14.500 0M8 28c5-4 8 4 12 0s8 4 12 0" fill="none" stroke="var(--mark-line, #1d4fa8)" strokeWidth="2.600" strokeLinecap="round" />
+  </svg>
+);
+
+const roundButton = 'relative grid size-10 place-items-center rounded-xl text-muted hover:bg-tint hover:text-main-text';
+export function LookSwitches() {
+  const { t, language, setLanguage, theme, setTheme } = useText();
+  return (
+    <>
+      <button type="button" onClick={() => setLanguage(language === 'en' ? 'bn' : 'en')} className="inline-flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-muted hover:bg-tint hover:text-main-text" lang={language === 'en' ? 'bn' : 'en'}>
+        <Languages size={18} aria-hidden />{language === 'en' ? 'বাংলা' : 'English'}
+      </button>
+      <button type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} className={roundButton} aria-label={theme === 'dark' ? t('Use light colours') : t('Use dark colours')}>
+        {theme === 'dark' ? <Sun size={19} aria-hidden /> : <Moon size={19} aria-hidden />}
+      </button>
+    </>
+  );
+}
+
+function Shell({ user }: { user: User }) {
+  const { t, status, digits } = useText();
+  const go = useNavigate();
+  const toast = useToast();
+  const menu = menus[user.role];
+  const alerts = useLoad<{ is_read: boolean }[]>('/notifications');
+  useEffect(() => { const timer = setInterval(alerts.reload, 20_000); return () => clearInterval(timer); }, [alerts.reload]);
+  const unread = alerts.data?.filter((a) => !a.is_read).length ?? 0;
+  async function logOut() { toast(''); try { await api.post('/auth/logout'); } finally { go('/'); session.ended(); } }
+
+  return (
+    <div className="flex min-h-screen">
+      <aside className="sticky top-0 flex h-screen w-28 shrink-0 flex-col items-center gap-1 border-r border-line bg-card px-2 py-4">
+        <span className="mb-4 text-main [--mark-line:#fff]"><Mark size={42} /></span>
+        <nav aria-label={t('Main menu')} className="flex w-full flex-col gap-1">
+          {menu.map(({ path, label, icon: Icon }) => (
+            <NavLink key={path} to={path} end className={({ isActive }) => `flex flex-col items-center gap-1 rounded-2xl px-1 py-2.5 text-center text-xs font-semibold leading-tight transition ${isActive ? 'bg-main text-on-main' : 'text-muted hover:bg-tint hover:text-main-text'}`}>
+              <Icon size={21} aria-hidden />{t(label)}
+            </NavLink>
+          ))}
+        </nav>
+      </aside>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1 border-b border-line bg-card px-6 py-2.5">
+          <div className="mr-auto">
+            <span className="font-semibold">{t('Bank of North Bengal')}</span>
+            <span className="ml-3 hidden text-sm text-muted xl:inline">{t('Demo. All money is made up.')}</span>
+          </div>
+          <LookSwitches />
+          <NavLink to="/alerts" onClick={() => setTimeout(alerts.reload, 600)} className={roundButton} aria-label={t('Alerts, {n} new', { n: digits(unread) })}>
+            <Bell size={19} aria-hidden />
+            {unread > 0 && <span className="absolute right-0.5 top-0.5 grid min-w-[18px] place-items-center rounded-full bg-[#b3261e] px-1 text-[11px] font-semibold leading-[18px] text-white">{digits(unread)}</span>}
+          </NavLink>
+          <div className="mx-3 text-right leading-tight"><div className="text-sm font-semibold">{user.full_name}</div><div className="text-xs text-muted">{status(user.role)}</div></div>
+          <button type="button" onClick={logOut} className={roundButton} aria-label={t('Log out')}><LogOut size={19} aria-hidden /></button>
+        </div>
+        <main className="mx-auto max-w-6xl p-4 lg:p-6">
+          <Routes>
+            {menu.map((item) => <Route key={item.path} path={item.path} element={item.page} />)}
+            <Route path="/alerts" element={<Alerts />} />
+            {user.role === 'customer' && <Route path="/accounts/:id" element={<AccountPage />} />}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+export function App() {
+  const { t } = useText();
+  const [user, setUser] = useState<User | null>();
+  const refresh = () => api.get<User>('/auth/me').then(setUser, () => setUser(null));
+  useEffect(() => { session.ended = () => setUser(null); void refresh(); }, []);
+  if (user === undefined) return <p className="grid min-h-screen place-items-center text-muted">{t('Loading…')}</p>;
+  if (!user) return <Login onLogin={refresh} />;
+  return <Me value={{ user, refresh }}><Shell key={user.id} user={user} /></Me>;
+}
