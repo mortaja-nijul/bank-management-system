@@ -72,9 +72,10 @@ Open http://localhost:5173 and click one of the demo roles.
 
 ## The live demo
 
-**https://bank-of-north-bengal.vercel.app**
+- Vercel: https://bank-of-north-bengal.vercel.app
+- Cloudflare: https://bank-of-north-bengal.mortaja.workers.dev
 
-The live demo has no server. `npm run build:preview` puts the real backend code and a real PostgreSQL ([PGlite](https://pglite.dev)) inside the page, so every visitor gets a private bank. Refreshing the page starts it again. `vercel.json` tells Vercel to build it.
+The live demo has no server. `npm run build:preview` puts the real backend code and a real PostgreSQL ([PGlite](https://pglite.dev)) inside the page, so every visitor gets a private bank. Refreshing the page starts it again. `vercel.json` holds the settings for Vercel, and `wrangler.jsonc` the ones for Cloudflare.
 
 ## Test it
 
