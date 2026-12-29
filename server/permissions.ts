@@ -18,6 +18,7 @@ export const permissions = {
   'card:view': ['card_officer', 'manager', 'auditor'],
   'card:review': ['card_officer'],                   // applications and wrong charges
   'card:approve': ['manager'],                       // large limits need a second person
+  'debit:issue': ['card_officer'],                   // new debit cards
   'calendar:move': ['card_officer', 'manager'],      // demo bank only
   'complaint:handle': ['support'],
   'complaint:escalated': ['manager'],                // only complaints that passed their deadline

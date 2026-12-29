@@ -22,9 +22,9 @@ export async function login(role: Role) {
 }
 export type Login = Awaited<ReturnType<typeof login>>;
 
-/** Opens an active account that already holds some taka. */
-export async function account(userId: number, taka = 0) {
-  const row = (await pool.query(`INSERT INTO accounts (user_id, type, status) VALUES ($1, 'savings', 'active') RETURNING id, account_number`, [userId])).rows[0];
+/** Opens an active account that already holds some taka. A current account earns no interest, so its balance stays easy to check. */
+export async function account(userId: number, taka = 0, type = 'current') {
+  const row = (await pool.query(`INSERT INTO accounts (user_id, type, status) VALUES ($1, $2, 'active') RETURNING id, account_number`, [userId, type])).rows[0];
   if (taka) await inTransaction(async (db) => post(db, { kind: 'deposit', fromId: await bankAccount(db, 'CASH'), toId: row.id, amount: taka * 100, performedBy: userId, key: randomUUID() }));
   return row as { id: number; account_number: string };
 }

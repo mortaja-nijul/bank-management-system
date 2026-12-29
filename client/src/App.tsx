@@ -1,14 +1,16 @@
-import { AlertTriangle, ArrowRightLeft, Banknote, Bell, ClipboardList, CreditCard, FileSearch, Gauge, HandCoins, House, Languages, LifeBuoy, LogOut, Moon, PauseCircle, ReceiptText, Scale, Search, ShieldAlert, ShieldCheck, Sun, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ArrowRightLeft, Banknote, Bell, ClipboardList, CreditCard, FileSearch, Gauge, HandCoins, House, Languages, LifeBuoy, LogOut, Moon, PauseCircle, PiggyBank, ReceiptText, Scale, Search, ShieldAlert, ShieldCheck, Sun, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
 import { api, session, useLoad } from './api';
 import { Mark } from './Mark';
 import { Alerts } from './pages/Alerts';
-import { AllCards, CardApplications, CardDisputes } from './pages/CardOffice';
+import { AllCards, CardApplications, CardDisputes, DebitRequests } from './pages/CardOffice';
 import { Cards } from './pages/Cards';
 import { Complaints } from './pages/Complaints';
 import { AccountPage, Home } from './pages/CustomerHome';
 import { CustomerLoans } from './pages/CustomerLoans';
+import { Pay } from './pages/Pay';
+import { Savings } from './pages/Savings';
 import { Security } from './pages/Security';
 import { Transfer } from './pages/Transfer';
 import { Login } from './pages/Login';
@@ -28,6 +30,8 @@ const menus: Record<string, Item[]> = {
   customer: [
     { path: '/', label: 'Home', icon: House, page: <Home /> },
     { path: '/transfer', label: 'Send money', icon: ArrowRightLeft, page: <Transfer /> },
+    { path: '/pay', label: 'Pay', icon: ReceiptText, page: <Pay /> },
+    { path: '/savings', label: 'Savings', icon: PiggyBank, page: <Savings /> },
     { path: '/cards', label: 'Cards', icon: CreditCard, page: <Cards /> },
     { path: '/loans', label: 'Loans', icon: HandCoins, page: <CustomerLoans /> },
     { path: '/complaints', label: 'Complaints', icon: LifeBuoy, page: <Complaints /> },
@@ -47,6 +51,7 @@ const menus: Record<string, Item[]> = {
   ],
   card_officer: [
     { path: '/', label: 'Applications', icon: ClipboardList, page: <CardApplications /> },
+    { path: '/debit', label: 'Debit cards', icon: Wallet, page: <DebitRequests /> },
     { path: '/disputes', label: 'Wrong charges', icon: ReceiptText, page: <CardDisputes /> },
     { path: '/cards', label: 'All cards', icon: CreditCard, page: <AllCards /> },
   ],

@@ -14,7 +14,7 @@ export type Card = {
 };
 type Kind = 'purchase' | 'cash' | 'payment' | 'interest' | 'late_fee' | 'refund' | 'points';
 
-const newNumber = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 10_000).padStart(4, '0');
+export const newNumber = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 10_000).padStart(4, '0');
 export const systemUser = async (db: Db): Promise<number> => (await db.query(`SELECT id FROM users WHERE role = 'system'`)).rows[0].id;
 
 /** Locks one card so two requests cannot use the same limit. Someone else's card looks like it does not exist. */

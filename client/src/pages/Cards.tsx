@@ -7,6 +7,7 @@ import { PinInput } from '../PinInput';
 import { useText } from '../text';
 import { Badge, Button, Card, Dialog, Form, Input, Loaded, Notice, Page, ReasonDialog, Select, Status, Table, useAction } from '../ui';
 import type { Account } from './CustomerHome';
+import { DebitCards } from './DebitCards';
 
 type Product = { name: string; minIncome: number; maxLimit: number; annualRate: number };
 type MyCard = { id: number; product: string; last4: string; status: string; credit_limit: number; annual_rate: number; balance: number; interest_bearing: number; cash_owed: number; points: number; autopay: string; next_bill_day: string };
@@ -18,7 +19,7 @@ const takaPattern = { inputMode: 'decimal' as const, pattern: '[0-9]{1,9}([.][0-
 const asText = (paisa: number) => (paisa / 100).toFixed(2);
 
 /** Asks for the PIN before anything that moves money or changes the card. */
-function PinDialog({ title, children, confirm, done, onConfirm, onClose }: { title: string; children?: ReactNode; confirm: string; done: string; onConfirm: (pin: string) => Promise<unknown>; onClose: () => void }) {
+export function PinDialog({ title, children, confirm, done, onConfirm, onClose }: { title: string; children?: ReactNode; confirm: string; done: string; onConfirm: (pin: string) => Promise<unknown>; onClose: () => void }) {
   const [pin, setPin] = useState('');
   const action = useAction();
   return (
@@ -31,13 +32,14 @@ function PinDialog({ title, children, confirm, done, onConfirm, onClose }: { tit
   );
 }
 
-function Plastic({ card, product, name }: { card: MyCard; product: Product; name: string }) {
+export function Plastic({ name, holder, last4, active, label, amount, dark }: { name: string; holder?: string; last4: string; active: boolean; label: string; amount: number; dark?: boolean }) {
   const { t, money, digits } = useText();
+  const { user } = useMe();
   return (
-    <div className={`pop flex aspect-[1.7] w-full max-w-sm flex-col justify-between rounded-2xl p-5 text-white ${card.status === 'active' ? 'bg-[#1d4fa8]' : 'bg-[#55647f]'}`}>
-      <div className="flex items-start justify-between"><span><span className="block font-semibold">{product.name}</span><span className="text-sm">{t('Bank of North Bengal')}</span></span><Mark size={44} on="white" /></div>
-      <div className="text-xl tracking-widest">•••• •••• •••• {digits(card.last4)}</div>
-      <div className="flex items-end justify-between"><span className="text-sm">{name}</span><span className="text-right text-sm">{t('Limit')}<span className="block text-base font-semibold tabular-nums">{money(card.credit_limit)}</span></span></div>
+    <div className={`pop flex aspect-[1.7] w-full max-w-sm flex-col justify-between rounded-2xl p-5 text-white ${!active ? 'bg-[#55647f]' : dark ? 'bg-[#14233f]' : 'bg-[#1d4fa8]'}`}>
+      <div className="flex items-start justify-between"><span><span className="block font-semibold">{name}</span><span className="text-sm">{t('Bank of North Bengal')}</span></span><Mark size={44} on="white" /></div>
+      <div className="text-xl tracking-widest">•••• •••• •••• {digits(last4)}</div>
+      <div className="flex items-end justify-between"><span className="text-sm">{holder ?? user.full_name}</span><span className="text-right text-sm">{label}<span className="block text-base font-semibold tabular-nums">{money(amount)}</span></span></div>
     </div>
   );
 }
@@ -47,7 +49,9 @@ export function Cards() {
   const load = useLoad<Data>('/my/cards');
   const [applying, setApplying] = useState(false);
   return (
-    <Page title={t('Cards')} intro={t('Pay the whole bill by the due day and it costs you nothing extra.')}>
+    <Page title={t('Cards')}>
+      <DebitCards />
+      <div className="border-t border-line pt-5"><h2 className="text-xl">{t('Credit cards')}</h2><p className="text-muted">{t('Pay the whole bill by the due day and it costs you nothing extra.')}</p></div>
       <Loaded from={load}>{(d) => (
         <>
           {d.applications.filter((a) => a.status !== 'approved').slice(0, 1).map((a) => <Waiting key={a.id} application={a} product={d.products[a.product]} />)}
@@ -68,7 +72,6 @@ function Waiting({ application, product }: { application: Application; product: 
 
 function OneCard({ card, data, reload }: { card: MyCard; data: Data; reload: () => void }) {
   const { t, status, money, digits, date, count } = useText();
-  const { user } = useMe();
   const bill = data.bills.find((b) => b.card_id === card.id);
   const later = data.plans.filter((p) => p.card_id === card.id).reduce((sum, p) => sum + p.not_billed, 0);
   const [asking, setAsking] = useState<null | 'activate' | 'unlock' | 'close' | 'cash' | 'pay' | 'lost' | 'autopay'>(null);
@@ -88,7 +91,7 @@ function OneCard({ card, data, reload }: { card: MyCard; data: Data; reload: () 
     <div className="space-y-5">
       <div className="grid gap-5 lg:grid-cols-[auto_1fr]">
         <div className="space-y-3 lg:w-96">
-          <Plastic card={card} product={data.products[card.product]} name={user.full_name} />
+          <Plastic name={data.products[card.product].name} last4={card.last4} active={card.status === 'active'} label={t('Limit')} amount={card.credit_limit} />
           {card.status === 'inactive' && <Notice tone="warn">{t('This card is new. Activate it to start.')}</Notice>}
           {quick.notice}
           <div className="flex flex-wrap gap-2">
