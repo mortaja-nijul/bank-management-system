@@ -15,7 +15,20 @@ Read this next to the code. You should be able to explain each part without look
 5. **Idempotency key.** The app sends a unique key with each payment. If the customer clicks twice, the same key arrives twice, and the second one gets the first result back.
 6. **Double-entry ledger.** Every transaction writes a minus and a plus. All entries added together must be zero. `checkLedger()` proves it.
 
+## How a card bill works
+
+1. You shop. Nothing is taken from your account. You owe the bank.
+2. Once a month `makeBill()` adds it up. You have at least 14 days to pay.
+3. The day after the due day, `judge()` looks at what you paid. All of it: no interest. At least the minimum: interest on the rest. Less than the minimum: interest and one late fee.
+4. `runCardDay()` runs once for each day. If the server was off for three days, `catchUp()` does those three days in order.
+
+Money you pay goes to fees first, then the old part that costs interest, then the rest of the bill, and new cash last.
+
+**A bug worth telling in an interview.** A refund for a wrong charge first counted as paying the open bill, and it also stopped the interest on a cash advance. All tests passed, but the numbers on the screen looked wrong when checked by hand. The fix is in `decideDispute()`, and a new test now covers it.
+
 ## Interview questions
+
+**How do you stop a bill from being made twice?** The bank's calendar row is locked, and it remembers the last finished day. A second server waits, then sees there is nothing left to do.
 
 **Why not check the balance and then subtract it?** Another request can spend the money between the check and the subtraction. We lock the account first.
 
@@ -29,7 +42,7 @@ Read this next to the code. You should be able to explain each part without look
 
 **How do you know the tests are useful?** We broke the code on purpose: removed the lock, and gave a teller the wrong permission. The tests failed both times.
 
-**What would you improve?** SMS or app codes, several branches, transfers to other banks, and separate books for loan interest.
+**What would you improve?** SMS or app codes, several branches, and transfers to other banks.
 
 ## Try it yourself
 

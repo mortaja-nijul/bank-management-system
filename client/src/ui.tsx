@@ -57,6 +57,7 @@ export function Select({ label, children, className, ...rest }: { label: string;
 const tones = { good: 'bg-good-tint text-good', bad: 'bg-bad-tint text-bad', warn: 'bg-warn-tint text-warn', plain: 'bg-tint text-main-text' };
 const toneOf: Record<string, keyof typeof tones> = {
   active: 'good', completed: 'good', resolved: 'good', repaid: 'good', pending: 'warn', under_review: 'warn', submitted: 'warn', recommended: 'plain',
+  locked: 'bad', inactive: 'warn', paid: 'good', part_paid: 'warn', overdue: 'bad', approved: 'good',
   in_progress: 'plain', open: 'warn', frozen: 'bad', closed: 'bad', rejected: 'bad', declined: 'bad',
 };
 export const Badge = ({ tone = 'plain', children }: { tone?: keyof typeof tones; children: ReactNode }) => (

@@ -11,6 +11,8 @@ These came from news reports about banks in Bangladesh. This demo shows one way 
 | Loans taken through fake accounts by bank staff [4] | The customer applies, an officer checks, a different manager approves, and money goes only to the applicant's account | `services/loans.ts` |
 | Complaints not settled in time [5] | Tracking number, a deadline, and late complaints go to the manager automatically | `routes/complaints.ts` |
 | Money leaves the sender but does not reach the other account [6] | Both sides are saved together or not at all, and each transfer has one clear status | `services/ledger.ts` |
+| Card interest that customers do not expect | The bill shows the minimum and the cost of paying only that. Interest is only on the unpaid part, never on fees or old interest [7] | `services/card-bills.ts` |
+| A lost card is used by someone else | One button blocks it at once, with no waiting for a call centre. The new card gets a new number [7] | `services/cards.ts` |
 
 ## Sources
 
@@ -20,3 +22,5 @@ These came from news reports about banks in Bangladesh. This demo shows one way 
 4. The Business Standard, an allegation in a court case: https://www.tbsnews.net/bangladesh/biggest-crimes-country-being-committed-banking-sector-hc-465294
 5. The Business Standard: https://www.tbsnews.net/economy/banking/complaints-against-banks-surge-while-settlements-dwindle-777466
 6. The Business Standard: https://www.tbsnews.net/node/410194
+
+7. Bangladesh Bank, Guidelines on Credit Card Operations of Banks, March 2026: https://bangladeshtradeportal.gov.bd/kcfinder/upload/files/Legal_1774420785.pdf

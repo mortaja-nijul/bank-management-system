@@ -1,4 +1,4 @@
-export const roles = ['customer', 'teller', 'manager', 'loan_officer', 'support', 'risk_officer', 'auditor', 'admin'] as const;
+export const roles = ['customer', 'teller', 'manager', 'loan_officer', 'card_officer', 'support', 'risk_officer', 'auditor', 'admin'] as const;
 export type Role = (typeof roles)[number];
 
 /**
@@ -15,6 +15,10 @@ export const permissions = {
   'loan:view': ['loan_officer', 'manager', 'auditor'],
   'loan:review': ['loan_officer'],                   // first check
   'loan:approve': ['manager'],                       // final decision, always a second person
+  'card:view': ['card_officer', 'manager', 'auditor'],
+  'card:review': ['card_officer'],                   // applications and wrong charges
+  'card:approve': ['manager'],                       // large limits need a second person
+  'calendar:move': ['card_officer', 'manager'],      // demo bank only
   'complaint:handle': ['support'],
   'complaint:escalated': ['manager'],                // only complaints that passed their deadline
   'customer:contact': ['support'],                   // name and email, never a balance

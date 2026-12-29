@@ -62,7 +62,7 @@ export function Overview() {
   const { t, status, count, money, date } = useText();
   const { user } = useMe();
   const load = useLoad<Summary>('/staff/reports/summary');
-  const tiles: [string, string, string][] = [['accounts', t('New accounts'), '/approvals'], ['cash', t('Large cash'), '/approvals'], ['loans', t('Loans to approve'), '/approvals'], ['late_complaints', t('Late complaints'), '/complaints'], ['drawer_differences', t('Drawer differences'), '/drawers'], ['transfers', t('Safety checks (risk officer)'), '']];
+  const tiles: [string, string, string][] = [['accounts', t('New accounts'), '/approvals'], ['cash', t('Large cash'), '/approvals'], ['loans', t('Loans to approve'), '/approvals'], ['cards', t('Large card limits'), '/approvals'], ['late_complaints', t('Late complaints'), '/complaints'], ['drawer_differences', t('Drawer differences'), '/drawers'], ['transfers', t('Safety checks (risk officer)'), '']];
   return (
     <Page title={user.role === 'manager' ? t('Hello, {name}', { name: user.full_name.split(' ')[0] }) : t('Reports')} intro={t('What is waiting in the bank right now.')}>
       <Loaded from={load}>{(s) => (

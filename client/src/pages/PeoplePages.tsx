@@ -19,7 +19,7 @@ export function CustomerSearch() {
   );
 }
 
-const staffRoles = ['teller', 'manager', 'loan_officer', 'support', 'risk_officer', 'auditor', 'admin'];
+const staffRoles = ['teller', 'manager', 'loan_officer', 'card_officer', 'support', 'risk_officer', 'auditor', 'admin'];
 type Person = { id: number; full_name: string; email: string; role: string; is_active: boolean; is_demo: boolean };
 export function StaffLogins() {
   const { t, status } = useText();

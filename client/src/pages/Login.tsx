@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LookSwitches, Mark } from '../App';
+import { LookSwitches } from '../App';
 import { api, useLoad } from '../api';
+import { Mark } from '../Mark';
 import { useText } from '../text';
 import { Button, Form, Input, useAction } from '../ui';
 
 type Demo = { logins: { full_name: string; email: string; role: string }[]; password: string };
 
 export function Login({ onLogin }: { onLogin: () => Promise<void> }) {
-  const { t, status } = useText();
+  const { t, status, language } = useText();
   const go = useNavigate();
   const demo = useLoad<Demo>('/demo-logins');
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -23,12 +24,13 @@ export function Login({ onLogin }: { onLogin: () => Promise<void> }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       <div className="flex flex-col justify-between gap-10 bg-[#1d4fa8] p-10 text-white">
-        <div className="flex items-center gap-3 text-lg font-semibold"><Mark size={44} />{t('Bank of North Bengal')}</div>
+        <div className="flex items-center gap-3 text-lg font-semibold"><Mark size={56} on="white" />{t('Bank of North Bengal')}</div>
         <div>
-          <p className="max-w-md text-[2.600rem] font-semibold leading-[1.120]">{t('Every person sees only their own work.')}</p>
-          <p className="mt-5 max-w-sm text-white/90">{t('One bank, eight roles. Try each login and see how the work passes from one person to the next.')}</p>
+          <p className="max-w-md text-balance text-[2.750rem] font-semibold leading-[1.120]">{language === 'bn' ? 'উত্তরের আস্থা' : 'The trust of the north.'}</p>
+          <p className="mt-3 text-xl">{language === 'bn' ? 'The trust of the north.' : 'উত্তরের আস্থা'}</p>
+          <p className="mt-8 max-w-sm text-white/90">{t('Accounts, cards, loans and payments for the people of the north.')}</p>
         </div>
-        <p className="text-sm text-white/90">{t('Demo project. All people, accounts and money are made up.')}</p>
+        <p className="text-sm text-white/90">{t('Student project. Not a real bank.')}</p>
       </div>
       <div className="flex flex-col p-6">
         <div className="flex justify-end gap-1"><LookSwitches /></div>
