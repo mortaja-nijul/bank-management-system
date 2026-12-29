@@ -1,0 +1,95 @@
+import { inTransaction, pool } from './db';
+import type { User } from './middleware';
+import type { Role } from './permissions';
+import { handleCash } from './services/cash';
+import { bankAccount, post } from './services/ledger';
+import { applyForLoan, reviewLoan } from './services/loans';
+import { hash } from './services/security';
+import { requestTransfer } from './services/transfers';
+
+const randomUUID = () => crypto.randomUUID();
+
+/** One demo login per role, six months of made-up history, and some work waiting for each role. */
+export async function fillDemoData(DEMO_PASSWORD: string, DEMO_PIN: string) {
+  const people: [string, string, Role][] = [
+    ['Ayesha Rahman', 'customer', 'customer'], ['Tanvir Hasan', 'customer2', 'customer'], ['Rafiq Islam', 'teller', 'teller'],
+    ['Nusrat Jahan', 'manager', 'manager'], ['Imran Kabir', 'loan', 'loan_officer'], ['Sadia Akter', 'support', 'support'],
+    ['Farhan Ahmed', 'risk', 'risk_officer'], ['Mahmuda Begum', 'auditor', 'auditor'], ['Shakil Chowdhury', 'admin', 'admin'],
+  ];
+  const password = await hash(DEMO_PASSWORD);
+  const pin = await hash(DEMO_PIN);
+
+  const id: Record<string, number> = {};
+  const account: Record<string, number> = {};
+
+  await inTransaction(async (db) => {
+    for (const [name, login, role] of people) {
+      id[login] = (await db.query('INSERT INTO users (full_name, email, password_hash, role, is_demo, pin_hash) VALUES ($1, $2, $3, $4, true, $5) RETURNING id',
+        [name, `${login}@demo.bank`, password, role, role === 'customer' ? pin : null])).rows[0].id;
+    }
+    const open = async (user: number, type: string, status = 'active'): Promise<number> =>
+      (await db.query('INSERT INTO accounts (user_id, type, status) VALUES ($1, $2, $3) RETURNING id', [user, type, status])).rows[0].id;
+    const a = await open(id.customer, 'savings');
+    const b = await open(id.customer2, 'savings');
+    await open(id.customer2, 'current', 'pending');
+    // Two more customers without a demo login, so the staff screens have people to work with.
+    for (const [name, login, locked] of [['Rokeya Khatun', 'rokeya', false], ['Jahid Hossain', 'jahid', true]] as const) {
+      id[login] = (await db.query(`INSERT INTO users (full_name, email, password_hash, role, pin_hash, digital_locked) VALUES ($1, $2, $3, 'customer', $4, $5) RETURNING id`,
+        [name, `${login}@example.com`, await hash(randomUUID()), pin, locked])).rows[0].id;
+      account[login] = await open(id[login], 'savings');
+    }
+    account.customer = a;
+    account.customer2 = b;
+    const cash = await bankAccount(db, 'CASH');
+
+    // Only this demo script may set old dates. The locks are switched on again before anything is saved.
+    for (const table of ['transactions', 'ledger_entries']) await db.query(`ALTER TABLE ${table} DISABLE TRIGGER USER`);
+    let n = 0;
+    const add = async (kind: 'deposit' | 'withdrawal' | 'transfer', fromId: number, toId: number, takaAmount: number, note: string, daysAgo: number, by: number) => {
+      const posted = await post(db, { kind, fromId, toId, amount: takaAmount * 100, note, performedBy: by, key: `seed:${n++}` });
+      await db.query(`UPDATE transactions SET created_at = now() - make_interval(days => $2) WHERE id = $1`, [posted.id, daysAgo]);
+      await db.query(`UPDATE ledger_entries SET created_at = now() - make_interval(days => $2) WHERE transaction_id = $1`, [posted.id, daysAgo]);
+      if (kind === 'transfer') {
+        await db.query(`INSERT INTO transfers (from_account_id, to_account_id, amount, note, status, requested_by, idempotency_key, transaction_id, created_at)
+                        VALUES ($1, $2, $3, $4, 'completed', $5, $6, $7, now() - make_interval(days => $8))`, [fromId, toId, takaAmount * 100, note, by, `seed:${n}`, posted.id, daysAgo]);
+      }
+    };
+    for (let month = 5; month >= 0; month--) {
+      await add('deposit', cash, a, 42000, 'Salary', month * 30 + 25, id.teller);
+      await add('deposit', cash, b, 30000 + month * 1000, 'Shop income', month * 30 + 22, id.teller);
+      await add('transfer', a, b, 6500 + month * 350, 'House rent share', month * 30 + 18, id.customer);
+      await add('withdrawal', a, cash, 12000 + (month % 3) * 2500, 'Monthly expense', month * 30 + 12, id.teller);
+      await add('transfer', b, a, 1800 + month * 100, 'Internet and gas bill', month * 30 + 6, id.customer2);
+    }
+    await add('deposit', cash, account.rokeya, 25000, 'Salary', 24, id.teller);
+    await add('deposit', cash, account.jahid, 18000, 'Shop income', 20, id.teller);
+    for (const table of ['transactions', 'ledger_entries']) await db.query(`ALTER TABLE ${table} ENABLE TRIGGER USER`);
+    await db.query('INSERT INTO beneficiaries (user_id, nickname, account_id) VALUES ($1, $2, $3)', [id.customer, 'Tanvir (rent)', b]);
+    await db.query(`INSERT INTO notifications (user_id, message) SELECT id, 'Welcome to Bank of North Bengal. This is a demo: all people and money are made up.' FROM users`);
+  });
+
+  // Work waiting for each role. This goes through the same functions as the real app.
+  const as = (login: string) => ({ id: id[login] }) as User;
+  const numberOf = async (login: string): Promise<string> => (await pool.query('SELECT account_number FROM accounts WHERE id = $1', [account[login]])).rows[0].account_number;
+  await pool.query(`INSERT INTO cash_drawers (teller_id, opening_cash, expected, counted, opened_at, closed_at)
+                    VALUES ($1, 5000000, 8250000, 8200000, now() - interval '32 hours', now() - interval '24 hours')`, [id.teller]);
+  await pool.query('INSERT INTO cash_drawers (teller_id, opening_cash, expected) VALUES ($1, 20000000, 20000000)', [id.teller]);
+  await handleCash(as('teller'), { kind: 'deposit', accountNumber: await numberOf('customer2'), amount: 3_500_00, note: 'Shop income' }, randomUUID());
+  await handleCash(as('teller'), { kind: 'deposit', accountNumber: await numberOf('customer'), amount: 150_000_00, note: 'Land sale' }, randomUUID());
+  await requestTransfer(as('customer'), { fromAccountId: account.customer, toAccountNumber: await numberOf('rokeya'), amount: 45_000_00, note: 'Motorbike' }, randomUUID());
+  await applyForLoan(as('customer2'), { accountId: account.customer2, amount: 80_000_00, months: 12, purpose: 'New fridge for the shop' });
+  const loan = await applyForLoan(as('rokeya'), { accountId: account.rokeya, amount: 60_000_00, months: 18, purpose: 'Sewing machines' });
+  await reviewLoan(as('loan'), loan.id, true, 'Regular salary for 2 years. Papers are complete.');
+  const complain = async (login: string, category: string, subject: string, message: string, dueInHours: number) => {
+    const complaint = (await pool.query(
+      `INSERT INTO complaints (user_id, category, subject, due_at, created_at) VALUES ($1, $2, $3, now() + make_interval(hours => $4), now() - interval '30 hours') RETURNING id`,
+      [id[login], category, subject, dueInHours])).rows[0].id;
+    await pool.query('INSERT INTO complaint_messages (complaint_id, author_id, body) VALUES ($1, $2, $3)', [complaint, id[login], message]);
+  };
+  await complain('jahid', 'unauthorised_transaction', 'Someone tried to use my account', 'I got a login alert at night. I have locked my account. Please check it.', -6);
+  await complain('customer2', 'cash_deposit', 'Deposit slip shows the wrong date', 'The money arrived, but the date on my paper slip is wrong.', 42);
+  for (let i = 0; i < 6; i++) {
+    await pool.query(`INSERT INTO login_events (user_id, email, success, ip, device, created_at) VALUES ($1, 'jahid@example.com', false, $2, 'Unknown phone', now() - make_interval(mins => $3))`,
+      [id.jahid, `203.0.113.${10 + i}`, 600 + i]);
+  }
+}
