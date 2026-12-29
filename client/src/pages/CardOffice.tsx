@@ -53,9 +53,9 @@ export function CardDisputes() {
     <Page title={t('Wrong charges')} intro={t('Ask the shop for proof. The customer must get an answer within 30 days.')}>
       <Loaded from={load} empty={t('Nothing is waiting.')}>{(rows) => <div className="space-y-4">{rows.map((d) => (
         <Card key={d.id}>
-          <div className="flex items-start justify-between gap-6">
+          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
             <div><p className="text-2xl font-semibold tabular-nums">{money(d.amount)}</p><p>{d.shop} · {date(d.day)}</p><p className="text-sm text-muted">{d.customer} · •••• {digits(d.last4)}</p><p className="mt-2">“{d.reason}”</p>{d.answer && <p className="mt-2 text-sm text-muted">{d.answer}</p>}</div>
-            {d.status === 'open' ? <div className="text-right"><div className="flex gap-2"><Button onClick={() => setAsking({ row: d, approve: true })}>{t('Return the money')}</Button><Button kind="soft" onClick={() => setAsking({ row: d, approve: false })}>{t('Keep the charge')}</Button></div><p className="mt-2 text-sm text-muted">{t('Answer by {time}', { time: date(d.answer_by) })}</p></div> : <Badge tone={d.status === 'accepted' ? 'good' : 'bad'}>{d.status === 'accepted' ? t('Money returned') : t('Charge stays')}</Badge>}
+            {d.status === 'open' ? <div className="sm:text-right"><div className="flex flex-wrap gap-2"><Button onClick={() => setAsking({ row: d, approve: true })}>{t('Return the money')}</Button><Button kind="soft" onClick={() => setAsking({ row: d, approve: false })}>{t('Keep the charge')}</Button></div><p className="mt-2 text-sm text-muted">{t('Answer by {time}', { time: date(d.answer_by) })}</p></div> : <Badge tone={d.status === 'accepted' ? 'good' : 'bad'}>{d.status === 'accepted' ? t('Money returned') : t('Charge stays')}</Badge>}
           </div>
         </Card>
       ))}</div>}</Loaded>
@@ -91,7 +91,7 @@ function DemoCalendar({ onMove }: { onMove: () => void }) {
   const move = (days: number) => action.run(async () => { await api.post('/staff/cards/calendar', { days }); load.reload(); onMove(); }, t('The bank’s date has moved.'));
   return (
     <Card><div className="flex flex-wrap items-center justify-between gap-4">
-      <div className="flex items-center gap-3"><CalendarDays size={28} className="text-main-text" aria-hidden /><div><h2>{t('Bank date')}: {date(load.data.today)}</h2><p className="text-sm text-muted">{t('Demo only. Move the date to see new bills, auto-pay, interest and late fees.')}</p></div></div>
+      <div className="flex items-center gap-3"><CalendarDays size={28} className="shrink-0 text-main-text" aria-hidden /><div><h2>{t('Bank date')}: {date(load.data.today)}</h2><p className="text-sm text-muted">{t('Demo only. Move the date to see new bills, auto-pay, interest and late fees.')}</p></div></div>
       <div className="flex gap-2">{[1, 7, 31].map((d) => <Button key={d} kind="soft" busy={action.busy} onClick={() => move(d)}>{d === 1 ? t('+1 day') : t('+{n} days', { n: digits(d) })}</Button>)}</div>
     </div>{action.notice}</Card>
   );

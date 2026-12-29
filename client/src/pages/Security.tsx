@@ -16,7 +16,7 @@ export function Security() {
   return (
     <Page title={t('Security')} intro={t('If something looks wrong, lock first and ask questions later.')}>
       <Card className={user.digital_locked ? '' : 'border-bad/40'}>
-        <div className="flex items-center justify-between gap-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
           <div><h2>{t('Emergency lock')}</h2><p className="text-muted">{t('Stops all money from leaving, including transfers that are waiting. Money can still come in.')}</p></div>
           {user.digital_locked ? <Badge tone="bad">{t('Locked')}</Badge> : <Button kind="danger" icon={Lock} onClick={() => setLocking(true)}>{t('Lock my account')}</Button>}
         </div>

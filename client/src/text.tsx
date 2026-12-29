@@ -30,10 +30,10 @@ function build(language: Language) {
     message: (text: string) => {
       const found = bn && banglaMessages.patterns.find(([pattern]) => pattern.test(text));
       const words = (bn && banglaMessages.exact[text]) || (found ? text.replace(...found) : text);
-      const tidy = words.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (day) => date(day)).replace(/BDT /g, '৳ ');
+      const tidy = words.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (day) => date(day)).replace(/BDT /g, '৳\u00a0');
       return found ? digits(tidy) : tidy;
     },
-    money: (paisa: number) => `${paisa < 0 ? '−' : ''}৳ ${(Math.abs(paisa) / 100).toLocaleString(locale, { minimumFractionDigits: 2 })}`,
+    money: (paisa: number) => `${paisa < 0 ? '−' : ''}৳\u00a0${(Math.abs(paisa) / 100).toLocaleString(locale, { minimumFractionDigits: 2 })}`,
     count: (n: number) => n.toLocaleString(locale),
     time: (value: string) => new Date(value).toLocaleString(bn ? 'bn-BD' : 'en-GB', { timeZone: 'Asia/Dhaka', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }),
     month: (value: string) => new Date(`${value}-15`).toLocaleDateString(bn ? 'bn-BD' : 'en-GB', { month: 'short' }),

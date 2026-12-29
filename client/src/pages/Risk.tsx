@@ -13,7 +13,7 @@ export function HeldTransfers() {
       <Loaded from={load} empty={t('Nothing is waiting.')}>{(rows) => (
         <div className="space-y-4">{rows.map((r) => (
           <Card key={r.id}>
-            <div className="flex items-start justify-between gap-6">
+            <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
               <div><p className="text-2xl font-semibold tabular-nums">{money(r.amount)}</p><p>{r.customer} · {digits(r.from_account)} → {digits(r.to_account)}</p><p className="text-sm text-muted">TRF-{digits(String(r.id).padStart(6, '0'))} · {time(r.created_at)}{r.note && ` · ${r.note}`}</p><div className="mt-3 flex gap-2">{r.risk_reasons.map((x) => <Badge key={x} tone="warn">{message(x)}</Badge>)}</div></div>
               <div className="flex gap-2"><Button onClick={() => setAsking({ row: r, approve: true })}>{t('Release')}</Button><Button kind="danger" onClick={() => setAsking({ row: r, approve: false })}>{t('Stop it')}</Button></div>
             </div>

@@ -122,7 +122,7 @@ function OneCard({ card, data, reload }: { card: MyCard; data: Data; reload: () 
             [t('You can use'), money(free)], [t('Owed in total'), money(card.balance)], [t('In instalments, not billed yet'), money(later)], [t('Points'), count(card.points)],
           ].map(([k, v]) => <div key={k}><dt className="text-sm text-muted">{k}</dt><dd className="font-semibold tabular-nums">{v}</dd></div>)}</dl>
           <div className="mt-4 flex flex-wrap items-end gap-2">
-            <Select className="w-64" label={t('Automatic payment')} value={autopay} onChange={(e) => setAutopay(e.target.value)}><option value="off">{t('Off')}</option><option value="minimum">{t('Pay the minimum')}</option><option value="full">{t('Pay all')}</option></Select>
+            <Select className="w-full sm:w-64" label={t('Automatic payment')} value={autopay} onChange={(e) => setAutopay(e.target.value)}><option value="off">{t('Off')}</option><option value="minimum">{t('Pay the minimum')}</option><option value="full">{t('Pay all')}</option></Select>
             {autopay !== card.autopay && <Button onClick={() => open('autopay')}>{t('Save')}</Button>}
           </div>
         </Card>

@@ -67,7 +67,7 @@ export function Overview() {
     <Page title={user.role === 'manager' ? t('Hello, {name}', { name: user.full_name.split(' ')[0] }) : t('Reports')} intro={t('What is waiting in the bank right now.')}>
       <Loaded from={load}>{(s) => (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{tiles.map(([key, label, to]) => {
+          <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">{tiles.map(([key, label, to]) => {
             const stat = <Stat value={count(s.waiting[key])} label={label} tone={s.waiting[key] && /late|differ/.test(key) ? 'bad' : undefined} />;
             return to && user.role === 'manager' ? <Link key={key} to={to} className="rounded-2xl transition hover:-translate-y-0.5">{stat}</Link> : <div key={key}>{stat}</div>;
           })}</div>
