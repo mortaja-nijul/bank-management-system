@@ -130,8 +130,8 @@ function Shell({ user }: { user: User }) {
         <div className="flex items-center gap-1 border-b border-line bg-card px-3 py-2.5 md:px-6">
           <span className="mr-2 shrink-0 md:hidden"><Mark size={36} /></span>
           <div className="mr-auto min-w-0 leading-tight xl:leading-relaxed">
-            <span className="hidden font-semibold md:inline">{t('Bank of North Bengal')}</span>
-            <span className="block text-xs text-muted xl:ml-3 xl:inline xl:text-sm">{t('Student project. Not a real bank.')}</span>
+            <span className="mr-2.5 hidden font-semibold md:inline">{t('Bank of North Bengal')}</span>
+            <span title={t('Demo project. All people, accounts and money are made up.')} className="inline-block rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold text-main-text">{t('Demo')}</span>
           </div>
           <LookSwitches />
           <NavLink to="/alerts" onClick={() => setTimeout(alerts.reload, 600)} className={roundButton} aria-label={t('Alerts, {n} new', { n: digits(unread) })}>
