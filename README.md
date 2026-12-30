@@ -186,3 +186,9 @@ One currency. Other banks, wallets, billers and card shops are pretend, and only
 **Khandokar Mortaja Nijul**, Computer Science and Engineering, Daffodil International University
 
 [Portfolio](https://nijul.vercel.app) · [GitHub](https://github.com/mortaja-nijul) · [LinkedIn](https://www.linkedin.com/in/mortaja-nijul-9a5a9b1ba)
+
+## License
+
+[MIT](LICENSE) © 2026 Khandokar Mortaja Nijul
+
+The fonts and libraries keep their own licences, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
