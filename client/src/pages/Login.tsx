@@ -31,7 +31,10 @@ export function Login({ onLogin }: { onLogin: () => Promise<void> }) {
           <p className="mt-3 text-xl">{language === 'bn' ? 'The trust of the north.' : 'উত্তরের আস্থা'}</p>
           <p className="mt-8 max-w-sm text-white/90">{t('Accounts, cards, loans and payments for the people of the north.')}</p>
         </div>
-        <p className="text-sm text-white/90">{t('Student project. Not a real bank.')}</p>
+        <div className="border-t border-white/25 pt-4 text-sm text-white/90">
+          <p>{t('Demo project. All people, accounts and money are made up.')}</p>
+          <p className="mt-1">{t('Designed and built by')} <a href="https://github.com/mortaja-nijul" target="_blank" rel="noreferrer" className="font-semibold text-white underline underline-offset-4">Mortaja Nijul</a></p>
+        </div>
       </div>
       <div className="flex flex-col p-6">
         <div className="flex justify-end gap-1"><LookSwitches /></div>
